@@ -2521,7 +2521,6 @@ button {
     rgba(255, 255, 255, 0) 60%
   );
 }
-.button-reset,
 .button-secondary,
 .btn-delete,
 .qty-btn,
@@ -2533,6 +2532,20 @@ button {
 .btn-confirm-no,
 .qty-wrapper button {
   background-image: none;
+}
+
+/* Кнопки фильтров: одна высота и общая нижняя линия */
+.filters .button,
+.filters .button-reset {
+  margin: 0;
+  border: 2px solid transparent;
+  align-self: end;
+}
+.filters .button-reset {
+  border-color: var(--border);
+}
+.filters .button-reset:hover {
+  border-color: #dc3545;
 }
 
 /* ---------- Toast ---------- */
@@ -3029,5 +3042,66 @@ button {
     padding: 0.6rem 1rem;
     font-size: 0.85rem;
     max-width: 280px;
+  }
+}
+
+/* ===== Страница товара: кнопки действий одинаковые, «Назад» не лезет на фото ===== */
+.product-top {
+  padding-top: 4rem;
+}
+.back-link {
+  top: 1.2rem;
+  left: 2.5rem;
+  padding: 0.3rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.95rem;
+}
+.back-link:hover,
+.back-link:focus-visible {
+  border: 0;
+  background: none;
+  color: var(--primary);
+}
+.product-actions .button,
+.product-actions .button-secondary {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 260px;
+  min-width: 260px;
+  max-width: 260px;
+  height: 3.6rem;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.product-actions .button-secondary {
+  border-color: var(--primary);
+}
+.product-actions .cart-qty-wrapper {
+  width: 260px;
+  min-width: 260px;
+  max-width: 260px;
+  height: 3.6rem;
+}
+@media (max-width: 768px) {
+  .product-top {
+    padding-top: 3.5rem;
+  }
+  .back-link {
+    top: 1rem;
+    left: 1.2rem;
+  }
+  .product-actions .button,
+  .product-actions .button-secondary,
+  .product-actions .cart-qty-wrapper {
+    width: 100%;
+    min-width: 100% !important;
+    max-width: 100% !important;
   }
 }
