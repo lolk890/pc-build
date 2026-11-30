@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Контакты — PC Build</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-page="contacts">
+    <header class="site-header">
+      <a href="index.html" class="brand">
+        <img src="img/logo.png" alt="Логотип PC Build" />
+        PC BUILD
+      </a>
+      <nav>
+        <ul>
+          <li><a href="index.html">Главная</a></li>
+          <li><a href="catalog.html">Каталог</a></li>
+          <li><a href="cart.html">Корзина</a></li>
+          <li><a href="compare.html">Сравнение</a></li>
+          <li><a href="contacts.html" aria-current="page">Контакты</a></li>
+        </ul>
+      </nav>
+      <a href="login.html" class="btn-login">Войти</a>
+    </header>
+
+    <main>
+      <h1>Контакты</h1>
+      <p class="lead">
+        Нужна помощь с подбором конфигурации? Наши специалисты помогут собрать
+        идеальный ПК.
+      </p>
+
+      <section class="contact-cards">
+        <div class="contact-card">
+          <h3>Адрес магазина</h3>
+          <p>
+            г. Санкт-Петербург,<br />Невский проспект, д. 114,<br />ТЦ «Невский
+            Центр», 3 этаж
+          </p>
+        </div>
+        <div class="contact-card">
+          <h3>Телефоны</h3>
+          <p><a href="tel:+78121234567">+7 (812) 123-45-67</a></p>
+          <p><a href="tel:+79211234567">+7 (921) 123-45-67</a></p>
+        </div>
+        <div class="contact-card">
+          <h3>Режим работы</h3>
+          <p>Ежедневно</p>
+          <p>с 10:00 до 22:00</p>
+        </div>
+        <div class="contact-card">
+          <h3>Электронная почта</h3>
+          <p><a href="mailto:info@pcbuild.ru">info@pcbuild.ru</a></p>
+          <p><a href="mailto:support@pcbuild.ru">support@pcbuild.ru</a></p>
+        </div>
+      </section>
+
+      <h2>Как нас найти</h2>
+
+      <section class="map-section">
+        <div id="map-block">
+          <p class="map-loading">Загрузка карты...</p>
+        </div>
+      </section>
+
+      <h2>Напишите нам</h2>
+      <section class="contact-middle">
+        <form class="contact-form" id="contact-form" novalidate>
+          <label>
+            Ваше имя
+            <input
+              type="text"
+              name="name"
+              id="field-name"
+              placeholder="Иван Иванов"
+            />
+            <span class="field-error" id="error-name"></span>
+          </label>
+          <label>
+            Электронная почта
+            <input
+              type="email"
+              name="email"
+              id="field-email"
+              placeholder="example@mail.ru"
+            />
+            <span class="field-error" id="error-email"></span>
+          </label>
+          <label>
+            Сообщение или запрос на сборку
+            <textarea
+              name="message"
+              id="field-message"
+              placeholder="Хочу игровой ПК за 100к..."
+            ></textarea>
+            <span class="field-error" id="error-message"></span>
+          </label>
+          <button type="submit" class="button">Отправить сообщение</button>
+        </form>
+
+        <aside class="social-card">
+          <div class="social-card-body">
+            <h3>Мы в социальных сетях</h3>
+            <p class="subtitle">
+              Подписывайтесь — публикуем обзоры, скидки и готовые сборки
+            </p>
+
+            <p class="social-line">Telegram — @pcbuild_spb</p>
+            <p class="social-line">ВКонтакте — pcbuild</p>
+            <p class="social-line">YouTube — PC Build Channel</p>
+
+            <h3 class="why-us-title">Почему пишут нам</h3>
+            <ul class="why-us-list">
+              <li>Бесплатная консультация по сборке</li>
+              <li>Проверка совместимости комплектующих</li>
+              <li>Поможем подобрать ПК под ваш бюджет</li>
+            </ul>
+          </div>
+
+          <div class="social-footer-note">
+            Отвечаем в течение 15 минут в рабочее время
+          </div>
+        </aside>
+      </section>
+
+      <section class="contact-requisites">
+        <h3>Реквизиты компании</h3>
+        <div class="requisites-grid">
+          <div>
+            <p><strong>ООО «PC Build»</strong></p>
+            <p>ИНН: 7812345678</p>
+            <p>ОГРН: 1157847123456</p>
+            <p>КПП: 781201001</p>
+          </div>
+          <div>
+            <p><strong>Юридический адрес:</strong></p>
+            <p>
+              191025, г. Санкт-Петербург,<br />Невский проспект, д. 114, офис
+              305
+            </p>
+          </div>
+          <div>
+            <p><strong>Расчётный счёт:</strong> 40702810100000012345</p>
+            <p><strong>Банк:</strong> ПАО Сбербанк, г. Санкт-Петербург</p>
+            <p><strong>БИК:</strong> 044030653</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>&copy; 2026 PC Build. Каталог комплектующих для компьютера.</p>
+    </footer>
+
+    <script src="js/common.js"></script>
+    <script src="js/contacts.js"></script>
+    <script src="js/map.js"></script>
+  </body>
+</html>
