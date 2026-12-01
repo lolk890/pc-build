@@ -8,7 +8,7 @@ const API_URL =
     : ""; // сайт и API на одном адресе (Docker, хостинг) – относительные пути
 let allProducts = []; // Сюда загрузятся товары с сервера
 
-// ====== ПРЕСЕТЫ СБОРОК (объявляем СРАЗУ, чтобы не было TDZ-ошибки) ======
+// ====== ПРЕСЕТЫ СБОРОК  ======
 const buildPresets = {
   office: {
     categories: [
@@ -53,7 +53,6 @@ document.addEventListener("DOMContentLoaded", async function () {
   const categoryFilter = document.getElementById("category-filter");
   const platformFilter = document.getElementById("platform-filter");
   const sortSelect = document.getElementById("sort-select");
-  const applyBtn = document.getElementById("apply-filters");
   const resetBtn = document.getElementById("reset-filters");
   const countSpan = document.getElementById("products-count");
 
@@ -233,19 +232,22 @@ document.addEventListener("DOMContentLoaded", async function () {
     renderProducts(allProducts);
   }
 
-  // ====== ОБРАБОТЧИКИ СОБЫТИЙ ======
 
-  // 1. МГНОВЕННЫЙ ПОИСК — срабатывает сразу при вводе
+  // Автоматическое применение при вводе поиска и смене фильтров / сортировки
   if (searchInput) {
     searchInput.addEventListener("input", applyFilters);
   }
-
-  // 2. Остальные фильтры — только по кнопке "Применить"
-  if (applyBtn) {
-    applyBtn.addEventListener("click", applyFilters);
+  if (categoryFilter) {
+    categoryFilter.addEventListener("change", applyFilters);
+  }
+  if (platformFilter) {
+    platformFilter.addEventListener("change", applyFilters);
+  }
+  if (sortSelect) {
+    sortSelect.addEventListener("change", applyFilters);
   }
 
-  // 3. Сброс фильтров
+  // Сброс фильтров
   if (resetBtn) {
     resetBtn.addEventListener("click", resetFilters);
   }
