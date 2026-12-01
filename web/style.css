@@ -4356,3 +4356,26 @@ button {
   height: 100% !important;
   align-self: center !important;
 }
+
+/* ===== Сравнение: кнопка «Убрать» всегда на одном уровне ===== */
+.compare-table thead th:not(:first-child) {
+  height: 1px; /* позволяет вложенному блоку занять всю высоту ячейки */
+}
+.compare-th-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+}
+.compare-th-inner .compare-product-name {
+  flex: 1 1 auto; /* название занимает свободное место, кнопка уходит вниз */
+}
+.compare-grid-cell.row-header .g-name {
+  flex: 1 1 auto;
+}
+
+/* ===== Сравнение: фон под фото товара совпадает с фоном таблицы ===== */
+.compare-product-img,
+.compare-grid-cell.row-header img {
+  background: var(--surface);
+}
