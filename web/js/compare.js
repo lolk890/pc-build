@@ -325,10 +325,12 @@ document.addEventListener("DOMContentLoaded", function () {
   compareProducts.forEach((p) => {
     html += `
       <th>
-        <img src="${p.image}" alt="${p.name}" class="compare-product-img">
-        <div class="compare-product-name"><a href="product.html?id=${p.id}">${p.name}</a></div>
-        <div class="compare-product-price">${p.price.toLocaleString("ru-RU")} ₽</div>
-        <button class="btn-remove-compare" data-id="${p.id}">Убрать</button>
+        <div class="compare-th-inner">
+          <img src="${p.image}" alt="${p.name}" class="compare-product-img">
+          <div class="compare-product-name"><a href="product.html?id=${p.id}">${p.name}</a></div>
+          <div class="compare-product-price">${p.price.toLocaleString("ru-RU")} ₽</div>
+          <button class="btn-remove-compare" data-id="${p.id}">Убрать</button>
+        </div>
       </th>`;
   });
   html += "</tr></thead><tbody>";
