@@ -531,9 +531,10 @@ button:hover {
 }
 
 /* ---------- Фильтры и Поиск ---------- */
+/* ---------- Фильтры и Поиск ---------- */
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: 1.2fr 1.2fr 1.2fr auto;
   gap: 1rem;
   align-items: end;
   background: var(--surface);
@@ -541,6 +542,25 @@ button:hover {
   border-radius: var(--radius);
   padding: 1.5rem;
   margin-bottom: 2rem;
+}
+
+.filters .button-reset {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.7rem 1.2rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .filters label {
@@ -1029,6 +1049,7 @@ textarea:focus {
   text-align: center;
   font-weight: 700;
   font-size: 1rem;
+  appearance: textfield;
   -moz-appearance: textfield;
 }
 .qty-input::-webkit-outer-spin-button,
@@ -4250,4 +4271,88 @@ button {
 .form-success.show {
   display: block;
   animation: fadeIn 0.3s ease;
+}
+
+/* еле заметная внешняя рамка, огибающая внутренний прямоугольник и кнопки вплотную */
+.qty-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: #0d0d10;
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 13px;
+  box-shadow: none;
+}
+
+/* узкие овальные кнопки - и + вплотную между внутренней и внешней рамками, без свечения */
+.qty-wrapper .qty-btn {
+  width: 24px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 11px;
+  background: #0d0d10;
+  background-image: none;
+  color: var(--primary);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  text-shadow: none;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.qty-wrapper .qty-btn:hover,
+.qty-wrapper .qty-btn:focus,
+.qty-wrapper .qty-btn:active {
+  background: #141419;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--primary);
+  transform: none;
+  box-shadow: none;
+  text-shadow: none;
+  outline: none;
+}
+
+/* длинный прямоугольник с количеством */
+.qty-wrapper .qty-input {
+  width: 104px;
+  height: 36px;
+  padding: 0 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  background: #0d0d10;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: none;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.qty-wrapper .qty-input::-webkit-outer-spin-button,
+.qty-wrapper .qty-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* выравнивание кнопок + и - строго по центру внутри оранжевой кнопки .cart-qty-wrapper */
+.cart-qty-wrapper {
+  align-items: center !important;
+}
+
+.cart-qty-wrapper .qty-btn {
+  margin: 0 !important;
+  height: 100% !important;
+  align-self: center !important;
 }
