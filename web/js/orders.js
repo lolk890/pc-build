@@ -47,7 +47,7 @@ document.addEventListener("DOMContentLoaded", function () {
       // 4. Если заказы есть, рисуем карточки
       orders.forEach((order) => {
         // Форматируем дату из "2026-11-21 15:30:00" в "21.11.2026, 15:30"
-        const dateObj = new Date(order.created_at);
+        const dateObj = new Date(order.created_at + "Z");
         const formattedDate = dateObj.toLocaleString("ru-RU", {
           day: "2-digit",
           month: "2-digit",
