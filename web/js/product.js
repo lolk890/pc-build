@@ -2,8 +2,8 @@ const API_URL =
   location.protocol === "file:" ||
   (["localhost", "127.0.0.1"].includes(location.hostname) &&
     location.port !== "8000")
-    ? "http://localhost:8000" // сайт открыт отдельно (Live Server / файл) – API на порту 8000
-    : ""; // сайт и API на одном адресе (Docker, хостинг) – относительные пути
+    ? "http://localhost:8000" 
+    : ""; 
 
 document.addEventListener("DOMContentLoaded", async function () {
   const urlParams = new URLSearchParams(window.location.search);
@@ -103,11 +103,10 @@ function renderProduct(main, product) {
       <div class="product-description">${product.description}</div>
     </section>
   `;
-  // ... (выше идет генерация HTML) ...
 
   setupCartButton(product);
   setupCompareButton(product);
-} // <-- Закрывающая скобка функции renderProduct
+}
 function renderCartButton(productId, quantity) {
   return `
     <div class="cart-qty-wrapper" data-product-id="${productId}">
@@ -145,7 +144,6 @@ function setupCartButton(product) {
       '[data-action="increase"]',
     );
 
-    // === ИСПРАВЛЕНИЕ ЗДЕСЬ ===
     decreaseBtn.addEventListener("click", () => {
       let cart = JSON.parse(localStorage.getItem("cart")) || [];
       const cartItem = cart.find((item) => item.id === product.id);
@@ -168,7 +166,6 @@ function setupCartButton(product) {
           qtyNumber.textContent = cartItem.quantity;
         }
 
-        // !!! ГЛАВНОЕ: обновляем цифру в шапке при уменьшении !!!
         if (typeof updateCartBadge === "function") {
           updateCartBadge();
         }
@@ -176,7 +173,7 @@ function setupCartButton(product) {
     });
 
     increaseBtn.addEventListener("click", () => {
-      addToCart(product, 1); // addToCart уже вызывает updateCartBadge()
+      addToCart(product, 1); 
       const cart = JSON.parse(localStorage.getItem("cart")) || [];
       const cartItem = cart.find((item) => item.id === product.id);
       const qtyNumber = cartQtyWrapper.querySelector(".qty-number");
