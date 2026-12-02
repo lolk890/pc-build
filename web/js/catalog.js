@@ -4,11 +4,10 @@ const API_URL =
   location.protocol === "file:" ||
   (["localhost", "127.0.0.1"].includes(location.hostname) &&
     location.port !== "8000")
-    ? "http://localhost:8000" // сайт открыт отдельно (Live Server / файл) – API на порту 8000
-    : ""; // сайт и API на одном адресе (Docker, хостинг) – относительные пути
-let allProducts = []; // Сюда загрузятся товары с сервера
+    ? "http://localhost:8000" 
+    : ""; 
+let allProducts = []; 
 
-// ====== ПРЕСЕТЫ СБОРОК  ======
 const buildPresets = {
   office: {
     categories: [
@@ -56,7 +55,6 @@ document.addEventListener("DOMContentLoaded", async function () {
   const resetBtn = document.getElementById("reset-filters");
   const countSpan = document.getElementById("products-count");
 
-  // Индикатор загрузки
   if (grid) {
     grid.innerHTML =
       '<div class="catalog-message" style="grid-column: 1/-1; text-align: center; padding: 2rem;"><span class="spinner"></span>Загрузка товаров с сервера...</div>';
@@ -71,7 +69,6 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     allProducts = await response.json();
 
-    // Применяем начальный вид (пресет или все товары)
     applyInitialView();
   } catch (error) {
     console.error("Не удалось загрузить товары:", error);
@@ -87,7 +84,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (countSpan) countSpan.textContent = "0";
   }
 
-  // ====== ФУНКЦИИ ======
 
   function applyInitialView() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -155,7 +151,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     });
   }
 
-  // ====== МОДАЛЬНОЕ ОКНО ФОТО ======
   const modal = document.getElementById("image-modal");
   const modalImage = document.getElementById("modal-image");
   const modalClose = document.getElementById("image-modal-close");
@@ -184,7 +179,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (e.key === "Escape") closeModal();
   });
 
-  // ====== ФИЛЬТРАЦИЯ И СОРТИРОВКА ======
   function searchByName(items, query) {
     if (!query) return items;
     const q = query.toLowerCase().trim();
@@ -232,8 +226,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     renderProducts(allProducts);
   }
 
-
-  // Автоматическое применение при вводе поиска и смене фильтров / сортировки
   if (searchInput) {
     searchInput.addEventListener("input", applyFilters);
   }
@@ -247,7 +239,6 @@ document.addEventListener("DOMContentLoaded", async function () {
     sortSelect.addEventListener("change", applyFilters);
   }
 
-  // Сброс фильтров
   if (resetBtn) {
     resetBtn.addEventListener("click", resetFilters);
   }
