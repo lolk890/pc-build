@@ -531,7 +531,6 @@ button:hover {
 }
 
 /* ---------- Фильтры и Поиск ---------- */
-/* ---------- Фильтры и Поиск ---------- */
 .filters {
   display: grid;
   grid-template-columns: 1.2fr 1.2fr 1.2fr auto;
@@ -1740,9 +1739,7 @@ textarea:focus {
   font-weight: 600;
 }
 
-/* =========================================
-   Toast-уведомления (РАБОТАЕТ ВЕЗДЕ)
-   ========================================= */
+
 .toast-notification {
   position: fixed;
   top: 50%;
@@ -1793,7 +1790,7 @@ textarea:focus {
   }
 }
 
-/* ====== Блок карты ====== */
+
 .map-section {
   margin: 2rem 0;
 }
@@ -1954,7 +1951,7 @@ textarea:focus {
   }
 }
 
-/* ====== Блок пользователя в шапке ====== */
+
 .user-menu {
   position: relative;
   justify-self: end;
@@ -2167,7 +2164,7 @@ textarea:focus {
   }
 }
 
-/* ====== Ошибки под полями формы ====== */
+
 .field-error {
   display: block;
   color: var(--danger);
@@ -2216,9 +2213,6 @@ textarea:focus {
   margin-top: 0.2rem;
   margin-bottom: 0.5rem;
 }
-
-/* theme.css — визуальный слой поверх style.css. Подключается последним в <head>.
-   Палитра и общий стиль сохранены (тёмный фон, циан, оранжевая кнопка). */
 
 :root {
   --accent: #3ee08f; /* мягче, чем ядовитый #39ff14 */
@@ -2599,7 +2593,7 @@ button {
   }
 }
 
-/* ================= Мобильная версия: нижняя панель вкладок ================= */
+
 @media (max-width: 768px) {
   body {
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
@@ -2740,7 +2734,6 @@ button {
   }
 }
 
-/* ===== Дополнения: состояния, кнопки, иконки в разметке из JS ===== */
 .spinner {
   display: inline-block;
   width: 1.1em;
@@ -2936,7 +2929,6 @@ button {
     center/contain no-repeat;
 }
 
-/* ===== Кнопка «Убрать» в сравнении: спокойная, без оранжевого свечения ===== */
 .compare-table .btn-remove-compare,
 .compare-grid-cell .btn-remove-compare {
   display: inline-flex;
@@ -2975,7 +2967,6 @@ button {
   background: rgba(0, 229, 255, 0.08);
 }
 
-/* ===== Логотип: пропорции файла сохраняются на любом экране ===== */
 .brand {
   flex-shrink: 0;
 }
@@ -3006,7 +2997,6 @@ button {
   }
 }
 
-/* ===== Кнопка «Назад» в карточке товара ===== */
 .product-top {
   position: relative;
 }
@@ -3066,7 +3056,6 @@ button {
   }
 }
 
-/* ===== Страница товара: кнопки действий одинаковые, «Назад» не лезет на фото ===== */
 .product-top {
   padding-top: 4rem;
 }
@@ -3230,7 +3219,6 @@ button {
   outline: none;
 }
 
-/* ====== Ошибки под полями ====== */
 .field-error {
   display: block;
   color: var(--danger);
@@ -3249,7 +3237,6 @@ button {
   border-color: var(--danger) !important;
   box-shadow: 0 0 0 3px rgba(255, 59, 59, 0.2) !important;
 }
-/* =============================== */
 
 .password-wrapper {
   position: relative;
@@ -4357,7 +4344,6 @@ button {
   align-self: center !important;
 }
 
-/* ===== Сравнение: кнопка «Убрать» всегда на одном уровне ===== */
 .compare-table thead th:not(:first-child) {
   height: 1px; /* позволяет вложенному блоку занять всю высоту ячейки */
 }
@@ -4374,7 +4360,6 @@ button {
   flex: 1 1 auto;
 }
 
-/* ===== Сравнение: фон под фото товара совпадает с фоном таблицы ===== */
 .compare-product-img,
 .compare-grid-cell.row-header img {
   background: var(--surface);
