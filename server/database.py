@@ -3,7 +3,6 @@ import sqlite3
 import json
 from pathlib import Path
 
-# Путь к файлу базы берётся из переменной окружения DB_PATH (на хостинге), иначе – рядом с кодом
 DB_PATH = Path(os.environ.get("DB_PATH", Path(__file__).parent / "pcbuild.db"))
 SESSION_TTL_DAYS = 7
 
