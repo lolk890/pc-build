@@ -2,19 +2,17 @@ const API_URL =
   location.protocol === "file:" ||
   (["localhost", "127.0.0.1"].includes(location.hostname) &&
     location.port !== "8000")
-    ? "http://localhost:8000" // сайт открыт отдельно (Live Server / файл) – API на порту 8000
-    : ""; // сайт и API на одном адресе (Docker, хостинг) – относительные пути
+    ? "http://localhost:8000" 
+    : ""; 
 
 document.addEventListener("DOMContentLoaded", function () {
   const container = document.getElementById("orders-container");
 
-  // 1. Если пользователь не вошел, отправляем его на страницу входа
   if (!getCookie("token")) {
     clearSessionState(true);
     return;
   }
 
-  // 2. Запрашиваем заказы с сервера (cookie отправится автоматически)
   fetch(`${API_URL}/api/my-orders`, {
     credentials: "include",
   })
@@ -27,9 +25,8 @@ document.addEventListener("DOMContentLoaded", function () {
     })
     .then((orders) => {
       if (!orders) return;
-      container.innerHTML = ""; // Очищаем индикатор загрузки
+      container.innerHTML = "";
 
-      // 3. Если заказов нет
       if (orders.length === 0) {
         container.innerHTML = `
           <div class="empty-orders">
@@ -44,9 +41,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
-      // 4. Если заказы есть, рисуем карточки
       orders.forEach((order) => {
-        // Форматируем дату из "2026-11-21 15:30:00" в "21.11.2026, 15:30"
         const dateObj = new Date(order.created_at + "Z");
         const formattedDate = dateObj.toLocaleString("ru-RU", {
           day: "2-digit",
@@ -56,7 +51,6 @@ document.addEventListener("DOMContentLoaded", function () {
           minute: "2-digit",
         });
 
-        // Создаем HTML для списка товаров внутри заказа
         const itemsHtml = order.items
           .map(
             (item) => `
@@ -69,7 +63,6 @@ document.addEventListener("DOMContentLoaded", function () {
           )
           .join("");
 
-        // Создаем карточку заказа
         const card = document.createElement("div");
         card.className = "order-card fade-in";
         card.innerHTML = `
