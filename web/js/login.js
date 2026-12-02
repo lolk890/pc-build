@@ -2,8 +2,8 @@ const API_URL =
   location.protocol === "file:" ||
   (["localhost", "127.0.0.1"].includes(location.hostname) &&
     location.port !== "8000")
-    ? "http://localhost:8000" // сайт открыт отдельно (Live Server / файл) – API на порту 8000
-    : ""; // сайт и API на одном адресе (Docker, хостинг) – относительные пути
+    ? "http://localhost:8000" 
+    : ""; 
 
 document.addEventListener("DOMContentLoaded", function () {
   const panels = document.querySelectorAll(".auth-panel");
@@ -31,7 +31,6 @@ document.addEventListener("DOMContentLoaded", function () {
     authMessage.style.color = isError ? "var(--danger)" : "var(--accent)";
   }
 
-  // ====== ПОЛЕВЫЕ ОШИБКИ ======
   function showFieldError(inputId, message) {
     const input = document.getElementById(inputId);
     const errorSpan = document.getElementById("err-" + inputId);
@@ -48,7 +47,6 @@ document.addEventListener("DOMContentLoaded", function () {
       .forEach((el) => el.classList.remove("input-error"));
   }
 
-  // Убираем ошибку при начале ввода
   document.querySelectorAll(".auth-panel input").forEach((input) => {
     input.addEventListener("input", function () {
       this.classList.remove("input-error");
@@ -56,9 +54,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (errSpan) errSpan.textContent = "";
     });
   });
-  // =============================
 
-  // ====== 1. ВХОД ======
   const loginForm = document.getElementById("login-panel");
   loginForm.addEventListener("submit", async function (e) {
     e.preventDefault();
@@ -109,7 +105,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  // ====== 2. РЕГИСТРАЦИЯ ======
   const registerForm = document.getElementById("register-panel");
   registerForm.addEventListener("submit", async function (e) {
     e.preventDefault();
@@ -180,7 +175,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  // ====== 3. ВОССТАНОВЛЕНИЕ ПАРОЛЯ ======
   const forgotForm = document.getElementById("forgot-panel");
   forgotForm.addEventListener("submit", async function (e) {
     e.preventDefault();
