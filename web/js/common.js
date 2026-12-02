@@ -68,7 +68,6 @@ function updateCompareBadge() {
   }
 }
 
-// ====== УПРАВЛЕНИЕ АВТОРИЗАЦИЕЙ В ШАПКЕ ======
 function updateAuthUI() {
   const username = localStorage.getItem("username");
   const header = document.querySelector(".site-header");
@@ -155,7 +154,6 @@ function updateAuthUI() {
   }
 }
 
-// Инициализация при загрузке любой страницы
 document.addEventListener("DOMContentLoaded", function () {
   updateCartBadge();
   updateCompareBadge();
