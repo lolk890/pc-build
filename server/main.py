@@ -18,7 +18,6 @@ from database import DB_PATH, SESSION_TTL_DAYS, init_database, seed_products
 WEB_DIR = Path(__file__).parent.parent / "web"
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() in ("1", "true", "yes")
 
-# Тестовая учётная запись для проверки (значения можно переопределить переменными окружения)
 DEMO_USERNAME = os.environ.get("DEMO_USERNAME", "testuser")
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "test123")
 
@@ -50,8 +49,6 @@ def ensure_demo_user(conn):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # На чистой машине и на бесплатном хостинге (диск обнуляется при перезапуске)
-    # база создаётся и заполняется автоматически
     conn = init_database()
     try:
         seed_products(conn)
@@ -177,7 +174,6 @@ def get_product(product_id: int):
 
 @app.post("/api/register")
 def register(user: UserCreate):
-    # === ВАЛИДАЦИЯ НА СЕРВЕРЕ ===
     if len(user.username) < 2 or len(user.username) > 12:
         raise HTTPException(status_code=400, detail="Имя должно быть от 2 до 12 символов")
     if not all(c.isalnum() or c == '_' for c in user.username):
@@ -186,7 +182,6 @@ def register(user: UserCreate):
         raise HTTPException(status_code=400, detail="Пароль должен быть не короче 6 символов")
     if "@" not in user.email or "." not in user.email:
         raise HTTPException(status_code=400, detail="Некорректный email")
-    # ============================
 
     conn = get_db()
     try:
@@ -294,7 +289,6 @@ def create_order(order: OrderCreate, request: Request):
     try:
         cursor = conn.cursor()
 
-        # Проверяем существование всех товаров и фиксируем их актуальную цену
         validated_items = []
         for item in order.items:
             product_id = item.get("product_id")
@@ -309,7 +303,6 @@ def create_order(order: OrderCreate, request: Request):
 
             validated_items.append((product_id, quantity, product["price"]))
 
-        # Создаём один заголовок заказа и привязываем к нему все позиции
         cursor.execute("INSERT INTO orders (user_id) VALUES (?)", (user["id"],))
         order_id = cursor.lastrowid
 
@@ -378,8 +371,6 @@ def health():
     return {"status": "ok"}
 
 
-# Страницы сайта отдаём с того же адреса, что и API. Монтируем последним,
-# чтобы маршруты /api/... имели приоритет.
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
 
 
