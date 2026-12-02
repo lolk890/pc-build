@@ -1,6 +1,5 @@
 // PC Build — сравнение товаров: таблица, группы характеристик, модальное подтверждение
 
-// ====== Модальное окно подтверждения ======
 const confirmOverlay = document.getElementById("confirm-overlay");
 const confirmTitle = document.getElementById("confirm-title");
 const confirmMessage = document.getElementById("confirm-message");
@@ -16,7 +15,7 @@ function showConfirm(message, callback, title, yesText) {
   confirmNoBtn.textContent = "Оставить";
   confirmCallback = callback;
   confirmOverlay.classList.add("active");
-  if (confirmNoBtn) confirmNoBtn.focus(); // Enter случайно не удалит
+  if (confirmNoBtn) confirmNoBtn.focus(); 
 }
 
 function hideConfirm() {
@@ -43,12 +42,10 @@ document.addEventListener("keydown", (e) => {
     hideConfirm();
 });
 
-// ====== Основная логика сравнения ======
 document.addEventListener("DOMContentLoaded", function () {
   const compareContent = document.getElementById("compare-content");
   if (!compareContent) return;
 
-  // Теперь compareList содержит ПОЛНЫЕ объекты товаров (как мы сделали в product.js)
   const compareList = JSON.parse(localStorage.getItem("compare") || "[]");
 
   const importantSpecs = [
@@ -251,8 +248,6 @@ document.addEventListener("DOMContentLoaded", function () {
     return;
   }
 
-  // ГЛАВНОЕ ИЗМЕНЕНИЕ: compareList уже содержит полные объекты товаров!
-  // Больше не нужно искать их в products.js
   const compareProducts = compareList;
 
   if (compareProducts.length === 0) {
@@ -319,7 +314,6 @@ document.addEventListener("DOMContentLoaded", function () {
   let html = "";
   const N = compareProducts.length;
 
-  // Десктопная таблица
   html += '<div class="compare-desktop"><table class="compare-table">';
   html += "<thead><tr><th>Характеристика</th>";
   compareProducts.forEach((p) => {
@@ -354,7 +348,6 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   html += "</tbody></table></div>";
 
-  // Мобильная версия: grid с горизонтальным скроллом
   html += '<div class="compare-mobile-grid">';
   html += '<div class="compare-grid-wrapper">';
   html += `<div class="compare-grid cols-${N}">`;
@@ -398,11 +391,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   compareContent.innerHTML = html;
 
-  // Кнопки "Убрать" у отдельных товаров
   document.querySelectorAll(".btn-remove-compare").forEach((btn) => {
     btn.addEventListener("click", function () {
       const id = parseInt(this.dataset.id, 10);
-      // ГЛАВНОЕ ИЗМЕНЕНИЕ: ищем товар прямо в compareProducts
       const product = compareProducts.find((p) => p.id === id);
       const name = product ? product.name : "этот товар";
       showConfirm(
@@ -419,7 +410,6 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
-  // Кнопка "Очистить сравнение"
   const clearBtn = document.getElementById("btn-clear-compare");
   if (clearBtn) {
     clearBtn.addEventListener("click", () => {
