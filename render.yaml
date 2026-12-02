@@ -1,4 +1,3 @@
-# Blueprint для Render: сервис можно создать и вручную через сайт, этот файл – то же самое в виде кода
 services:
   - type: web
     name: pcbuild
