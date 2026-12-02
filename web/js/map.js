@@ -2,28 +2,23 @@ async function loadMap() {
   const container = document.getElementById("map-block");
   if (!container) return;
 
-  // Адрес твоего магазина (поменяй на свой)
   const address = "Санкт-Петербург, Невский проспект, 114, ТЦ Невский Центр";
 
-  // 1. Индикатор загрузки
   container.innerHTML =
     '<p class="map-loading"><span class="spinner"></span>Загрузка карты...</p>';
 
   try {
-    // 2. Запрос через fetch к внешнему API
     const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`;
     const response = await fetch(url, {
       headers: { "Accept-Language": "ru" },
     });
 
-    // 3. Проверка ответа
     if (!response.ok) {
       throw new Error(`Сервер вернул ошибку ${response.status}`);
     }
 
     const data = await response.json();
 
-    // 4. Проверяем, что что-то нашли
     if (!data || data.length === 0) {
       throw new Error("Адрес не найден");
     }
@@ -32,7 +27,6 @@ async function loadMap() {
     const lon = data[0].lon;
     const displayName = data[0].display_name;
 
-    // 5. Показываем карту OpenStreetMap через iframe с полученными координатами
     container.innerHTML = `
       <div class="map-wrapper">
         <iframe
@@ -49,7 +43,6 @@ async function loadMap() {
       </div>
     `;
   } catch (error) {
-    // 6. Обработка ошибки сети
     container.innerHTML = `
       <div class="map-error">
         <p>Не удалось загрузить карту</p>
