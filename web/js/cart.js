@@ -2,8 +2,8 @@ const API_URL =
   location.protocol === "file:" ||
   (["localhost", "127.0.0.1"].includes(location.hostname) &&
     location.port !== "8000")
-    ? "http://localhost:8000" // сайт открыт отдельно (Live Server / файл) – API на порту 8000
-    : ""; // сайт и API на одном адресе (Docker, хостинг) – относительные пути
+    ? "http://localhost:8000" 
+    : ""; 
 
 document.addEventListener("DOMContentLoaded", function () {
   let cart = JSON.parse(localStorage.getItem("cart") || "[]");
@@ -13,7 +13,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const btnCheckout = document.getElementById("btn-checkout");
   const checkoutResult = document.getElementById("checkout-result");
 
-  // Сообщение хранится в localStorage вместе со временем окончания.
   const MSG_KEY = "checkout_message";
   const MSG_DURATION = 3000; // 3 секунды
 
@@ -30,13 +29,11 @@ document.addEventListener("DOMContentLoaded", function () {
       data = JSON.parse(localStorage.getItem(MSG_KEY) || "null");
     } catch (e) {}
 
-    // Если время вышло или данных нет — очищаем родной контейнер
     if (!data || Date.now() >= data.until) {
       closeCheckoutMessage();
       return;
     }
 
-    // Возвращаем стилистику сайта: используем родной класс checkout-success
     checkoutResult.innerHTML = `<span class="checkout-success">${data.text}</span>`;
   }
 
@@ -48,8 +45,6 @@ document.addEventListener("DOMContentLoaded", function () {
     renderCheckoutMessage(); // Сразу отрисовываем в checkoutResult
   }
 
-  // Каждые полсекунды проверяем: если сообщение должно висеть, а его нет — вернуть;
-  // если время вышло — убрать.
   setInterval(renderCheckoutMessage, 500);
 
   function saveAndRender() {
@@ -210,12 +205,10 @@ document.addEventListener("DOMContentLoaded", function () {
         const result = await response.json();
         const totalText = cartTotalElement ? cartTotalElement.textContent : "";
 
-        // Показываем сообщение через нашу надежную функцию (она сама вставит его в checkoutResult)
         showCheckoutMessage(
           `Заказ №${result.order_id} на сумму ${totalText} оформлен!`,
         );
 
-        // Очищаем корзину и перерисовываем
         cart = [];
         localStorage.setItem("cart", "[]");
         renderCart();
