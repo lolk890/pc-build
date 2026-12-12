@@ -10,10 +10,29 @@ cd /d "%~dp0server"
 
 echo Текущая папка: %cd%
 echo.
-echo Запуск Python...
-python main.py
+
+REM Проверяем и устанавливаем зависимости
+if exist requirements.txt (
+    echo Проверка зависимостей...
+    pip install -r requirements.txt --quiet
+) else (
+    echo ОШИБКА: Файл requirements.txt не найден!
+    pause
+    exit /b
+)
 
 echo.
+echo Запуск сервера...
 echo ========================================
-echo   Сервер остановлен. Нажмите любую клавишу...
-pause >nul
+py main.py
+
+REM Если сервер упал, ждем нажатия клавиши, чтобы прочитать ошибку
+if %errorlevel% neq 0 (
+    echo.
+    echo ПРОИЗОШЛА ОШИБКА! См. сообщение выше.
+    pause
+) else (
+    echo.
+    echo Сервер успешно остановлен. Нажмите любую клавишу...
+    pause >nul
+)
