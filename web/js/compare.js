@@ -1,5 +1,6 @@
 // PC Build — сравнение товаров: таблица, группы характеристик, модальное подтверждение
 
+// ====== Модальное окно подтверждения ======
 const confirmOverlay = document.getElementById("confirm-overlay");
 const confirmTitle = document.getElementById("confirm-title");
 const confirmMessage = document.getElementById("confirm-message");
@@ -15,7 +16,7 @@ function showConfirm(message, callback, title, yesText) {
   confirmNoBtn.textContent = "Оставить";
   confirmCallback = callback;
   confirmOverlay.classList.add("active");
-  if (confirmNoBtn) confirmNoBtn.focus(); 
+  if (confirmNoBtn) confirmNoBtn.focus(); // Enter случайно не удалит
 }
 
 function hideConfirm() {
@@ -42,11 +43,19 @@ document.addEventListener("keydown", (e) => {
     hideConfirm();
 });
 
+// ====== Основная логика сравнения ======
 document.addEventListener("DOMContentLoaded", function () {
   const compareContent = document.getElementById("compare-content");
   if (!compareContent) return;
 
-  const compareList = JSON.parse(localStorage.getItem("compare") || "[]");
+  // Теперь compareList содержит ПОЛНЫЕ объекты товаров (как мы сделали в product.js)
+  let compareList = JSON.parse(localStorage.getItem("compare") || "[]");
+  // Старые данные могли содержать больше товаров, чем разрешено: оставляем первые MAX_COMPARE
+  if (compareList.length > MAX_COMPARE) {
+    compareList = compareList.slice(0, MAX_COMPARE);
+    localStorage.setItem("compare", JSON.stringify(compareList));
+    updateCompareBadge();
+  }
 
   const importantSpecs = [
     "Количество ядер",
@@ -248,6 +257,8 @@ document.addEventListener("DOMContentLoaded", function () {
     return;
   }
 
+  // ГЛАВНОЕ ИЗМЕНЕНИЕ: compareList уже содержит полные объекты товаров!
+  // Больше не нужно искать их в products.js
   const compareProducts = compareList;
 
   if (compareProducts.length === 0) {
@@ -314,16 +325,41 @@ document.addEventListener("DOMContentLoaded", function () {
   let html = "";
   const N = compareProducts.length;
 
+  // Строка «различается», если среди значений есть хотя бы два разных (пустое тоже считается значением)
+  function rowDiffers(values) {
+    const normalized = values.map((v) =>
+      v === undefined || v === "" ? "" : String(v).trim().toLowerCase(),
+    );
+    return new Set(normalized).size > 1;
+  }
+  const diffByKey = new Map();
+  filteredKeys.forEach((key) => diffByKey.set(key, rowDiffers(keyDataMap.get(key))));
+  const groupHasDiff = (keys) => keys.some((key) => diffByKey.get(key));
+  const anyDiff = filteredKeys.some((key) => diffByKey.get(key));
+
+  html += `
+    <div class="compare-toolbar">
+      <label class="compare-diff-toggle">
+        <input type="checkbox" id="only-diff" ${anyDiff ? "" : "disabled"}>
+        Только различия
+      </label>
+      <span class="compare-hint">
+        ${anyDiff ? "Отличающиеся характеристики выделены." : "У выбранных товаров нет различающихся характеристик."}
+        В сравнении ${N} из ${MAX_COMPARE}.
+      </span>
+    </div>`;
+
+  // Десктопная таблица
   html += '<div class="compare-desktop"><table class="compare-table">';
   html += "<thead><tr><th>Характеристика</th>";
   compareProducts.forEach((p) => {
     html += `
       <th>
         <div class="compare-th-inner">
-          <img src="${p.image}" alt="${p.name}" class="compare-product-img">
-          <div class="compare-product-name"><a href="product.html?id=${p.id}">${p.name}</a></div>
+          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="compare-product-img">
+          <div class="compare-product-name"><a href="product.html?id=${Number(p.id)}">${escapeHtml(p.name)}</a></div>
           <div class="compare-product-price">${p.price.toLocaleString("ru-RU")} ₽</div>
-          <button class="btn-remove-compare" data-id="${p.id}">Убрать</button>
+          <button class="btn-remove-compare" data-id="${Number(p.id)}">Убрать</button>
         </div>
       </th>`;
   });
@@ -332,22 +368,24 @@ document.addEventListener("DOMContentLoaded", function () {
   groupOrder.forEach((groupName) => {
     const keys = groupedKeys[groupName];
     if (!keys || keys.length === 0) return;
-    html += `<tr class="compare-group-header"><td colspan="${N + 1}">${groupName}</td></tr>`;
+    html += `<tr class="compare-group-header ${groupHasDiff(keys) ? "" : "row-same"}"><td colspan="${N + 1}">${groupName}</td></tr>`;
     keys.forEach((key) => {
       const values = keyDataMap.get(key);
       const isImportant = importantSpecs.includes(key);
-      html += `<tr class="${isImportant ? "important" : ""}"><td>${key}</td>`;
+      const rowClass = diffByKey.get(key) ? "row-diff" : "row-same";
+      html += `<tr class="${isImportant ? "important" : ""} ${rowClass}"><td>${escapeHtml(key)}</td>`;
       values.forEach((v) => {
         html +=
           v === undefined || v === ""
             ? '<td><span class="empty-value">—</span></td>'
-            : `<td>${v}</td>`;
+            : `<td>${escapeHtml(v)}</td>`;
       });
       html += "</tr>";
     });
   });
   html += "</tbody></table></div>";
 
+  // Мобильная версия: grid с горизонтальным скроллом
   html += '<div class="compare-mobile-grid">';
   html += '<div class="compare-grid-wrapper">';
   html += `<div class="compare-grid cols-${N}">`;
@@ -355,29 +393,31 @@ document.addEventListener("DOMContentLoaded", function () {
   compareProducts.forEach((p) => {
     html += `
       <div class="compare-grid-cell row-header">
-        <img src="${p.image}" alt="${p.name}">
-        <div class="g-name"><a href="product.html?id=${p.id}">${p.name}</a></div>
+        <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}">
+        <div class="g-name"><a href="product.html?id=${Number(p.id)}">${escapeHtml(p.name)}</a></div>
         <div class="g-price">${p.price.toLocaleString("ru-RU")} ₽</div>
-        <button class="btn-remove-compare" data-id="${p.id}">Убрать</button>
+        <button class="btn-remove-compare" data-id="${Number(p.id)}">Убрать</button>
       </div>`;
   });
 
   groupOrder.forEach((groupName) => {
     const keys = groupedKeys[groupName];
     if (!keys || keys.length === 0) return;
-    html += `<div class="compare-grid-cell group-header col-label">${groupName}</div>`;
+    const headerSame = groupHasDiff(keys) ? "" : "same-cell";
+    html += `<div class="compare-grid-cell group-header col-label ${headerSame}">${groupName}</div>`;
     for (let i = 0; i < N; i++) {
-      html += '<div class="compare-grid-cell group-header"></div>';
+      html += `<div class="compare-grid-cell group-header ${headerSame}"></div>`;
     }
     keys.forEach((key) => {
       const values = keyDataMap.get(key);
       const isImportant = importantSpecs.includes(key);
-      html += `<div class="compare-grid-cell col-label ${isImportant ? "important-label" : ""}">${key}</div>`;
+      const cellClass = diffByKey.get(key) ? "diff-cell" : "same-cell";
+      html += `<div class="compare-grid-cell col-label ${isImportant ? "important-label" : ""} ${cellClass}">${escapeHtml(key)}</div>`;
       values.forEach((v) => {
         html +=
           v === undefined || v === ""
-            ? '<div class="compare-grid-cell"><span class="empty-value">—</span></div>'
-            : `<div class="compare-grid-cell ${isImportant ? "important-value" : ""}">${v}</div>`;
+            ? `<div class="compare-grid-cell ${cellClass}"><span class="empty-value">—</span></div>`
+            : `<div class="compare-grid-cell ${isImportant ? "important-value" : ""} ${cellClass}">${escapeHtml(v)}</div>`;
       });
     });
   });
@@ -391,9 +431,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
   compareContent.innerHTML = html;
 
+  // Переключатель «Только различия»
+  const onlyDiff = document.getElementById("only-diff");
+  if (onlyDiff) {
+    onlyDiff.addEventListener("change", () => {
+      compareContent.classList.toggle("only-diff", onlyDiff.checked);
+    });
+  }
+
+  // Кнопки "Убрать" у отдельных товаров
   document.querySelectorAll(".btn-remove-compare").forEach((btn) => {
     btn.addEventListener("click", function () {
       const id = parseInt(this.dataset.id, 10);
+      // ГЛАВНОЕ ИЗМЕНЕНИЕ: ищем товар прямо в compareProducts
       const product = compareProducts.find((p) => p.id === id);
       const name = product ? product.name : "этот товар";
       showConfirm(
@@ -410,6 +460,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
+  // Кнопка "Очистить сравнение"
   const clearBtn = document.getElementById("btn-clear-compare");
   if (clearBtn) {
     clearBtn.addEventListener("click", () => {
