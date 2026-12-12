@@ -19,7 +19,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }, 3000);
   }
 
-  form.addEventListener("submit", function (e) {
+  form.addEventListener("submit", async function (e) {
     e.preventDefault();
 
     const name = document.getElementById("field-name");
@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded", function () {
       name.classList.remove("invalid");
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const emailRegex = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[^\s@.]{2,}$/;
     if (!emailRegex.test(email.value.trim())) {
       if (errEmail) errEmail.textContent = "Введите корректный email";
       email.classList.add("invalid");
@@ -68,7 +68,42 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    showToast("Сообщение отправлено!", false);
-    form.reset();
+    // Отправляем на сервер: сообщение сохраняется в базе данных
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const response = await fetch(`${COMMON_API_URL}/api/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.value.trim(),
+          email: email.value.trim(),
+          message: message.value.trim(),
+        }),
+      });
+
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (_) {}
+
+      if (!response.ok) {
+        showToast(
+          data && typeof data.detail === "string"
+            ? data.detail
+            : "Не удалось сохранить сообщение. Попробуйте позже.",
+          true,
+        );
+        return;
+      }
+
+      showToast("Сообщение сохранено. Спасибо!", false);
+      form.reset();
+    } catch (error) {
+      showToast("Сервер недоступен. Сообщение не сохранено.", true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   });
 });
