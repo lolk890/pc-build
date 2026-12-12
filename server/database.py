@@ -3,6 +3,7 @@ import sqlite3
 import json
 from pathlib import Path
 
+# Путь к файлу базы берётся из переменной окружения DB_PATH (на хостинге), иначе – рядом с кодом
 DB_PATH = Path(os.environ.get("DB_PATH", Path(__file__).parent / "pcbuild.db"))
 SESSION_TTL_DAYS = 7
 
@@ -53,6 +54,8 @@ def init_database():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            delivery_address TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'new',
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )
     """)
@@ -64,13 +67,56 @@ def init_database():
             product_id INTEGER NOT NULL,
             quantity INTEGER NOT NULL DEFAULT 1,
             price INTEGER NOT NULL,
+            product_name TEXT NOT NULL DEFAULT '',
             FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
             FOREIGN KEY (product_id) REFERENCES products(id)
         )
     """)
 
+    # Корзина вошедшего пользователя: один товар — одна строка на пользователя
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS cart_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 1,
+            UNIQUE (user_id, product_id),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Миграция для баз, созданных старой версией: добавляем новые колонки, если их ещё нет
+    _ensure_column(cursor, "orders", "delivery_address", "TEXT NOT NULL DEFAULT ''")
+    _ensure_column(cursor, "orders", "status", "TEXT NOT NULL DEFAULT 'new'")
+    _ensure_column(cursor, "order_items", "product_name", "TEXT NOT NULL DEFAULT ''")
+    # Старым позициям снимок названия берём из каталога на момент миграции
+    cursor.execute("""
+        UPDATE order_items
+        SET product_name = COALESCE(
+            (SELECT name FROM products WHERE products.id = order_items.product_id), ''
+        )
+        WHERE product_name = ''
+    """)
+
     conn.commit()
     return conn
+
+
+def _ensure_column(cursor, table, column, ddl):
+    columns = [row[1] for row in cursor.execute(f"PRAGMA table_info({table})")]
+    if column not in columns:
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def seed_products(conn):
