@@ -531,6 +531,7 @@ button:hover {
 }
 
 /* ---------- Фильтры и Поиск ---------- */
+/* ---------- Фильтры и Поиск ---------- */
 .filters {
   display: grid;
   grid-template-columns: 1.2fr 1.2fr 1.2fr auto;
@@ -1739,7 +1740,9 @@ textarea:focus {
   font-weight: 600;
 }
 
-
+/* =========================================
+   Toast-уведомления (РАБОТАЕТ ВЕЗДЕ)
+   ========================================= */
 .toast-notification {
   position: fixed;
   top: 50%;
@@ -1790,7 +1793,7 @@ textarea:focus {
   }
 }
 
-
+/* ====== Блок карты ====== */
 .map-section {
   margin: 2rem 0;
 }
@@ -1951,7 +1954,7 @@ textarea:focus {
   }
 }
 
-
+/* ====== Блок пользователя в шапке ====== */
 .user-menu {
   position: relative;
   justify-self: end;
@@ -2164,7 +2167,7 @@ textarea:focus {
   }
 }
 
-
+/* ====== Ошибки под полями формы ====== */
 .field-error {
   display: block;
   color: var(--danger);
@@ -2213,6 +2216,9 @@ textarea:focus {
   margin-top: 0.2rem;
   margin-bottom: 0.5rem;
 }
+
+/* theme.css — визуальный слой поверх style.css. Подключается последним в <head>.
+   Палитра и общий стиль сохранены (тёмный фон, циан, оранжевая кнопка). */
 
 :root {
   --accent: #3ee08f; /* мягче, чем ядовитый #39ff14 */
@@ -2593,7 +2599,7 @@ button {
   }
 }
 
-
+/* ================= Мобильная версия: нижняя панель вкладок ================= */
 @media (max-width: 768px) {
   body {
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
@@ -2734,6 +2740,7 @@ button {
   }
 }
 
+/* ===== Дополнения: состояния, кнопки, иконки в разметке из JS ===== */
 .spinner {
   display: inline-block;
   width: 1.1em;
@@ -2929,6 +2936,7 @@ button {
     center/contain no-repeat;
 }
 
+/* ===== Кнопка «Убрать» в сравнении: спокойная, без оранжевого свечения ===== */
 .compare-table .btn-remove-compare,
 .compare-grid-cell .btn-remove-compare {
   display: inline-flex;
@@ -2967,6 +2975,7 @@ button {
   background: rgba(0, 229, 255, 0.08);
 }
 
+/* ===== Логотип: пропорции файла сохраняются на любом экране ===== */
 .brand {
   flex-shrink: 0;
 }
@@ -2997,6 +3006,7 @@ button {
   }
 }
 
+/* ===== Кнопка «Назад» в карточке товара ===== */
 .product-top {
   position: relative;
 }
@@ -3056,6 +3066,7 @@ button {
   }
 }
 
+/* ===== Страница товара: кнопки действий одинаковые, «Назад» не лезет на фото ===== */
 .product-top {
   padding-top: 4rem;
 }
@@ -3219,6 +3230,7 @@ button {
   outline: none;
 }
 
+/* ====== Ошибки под полями ====== */
 .field-error {
   display: block;
   color: var(--danger);
@@ -3237,6 +3249,7 @@ button {
   border-color: var(--danger) !important;
   box-shadow: 0 0 0 3px rgba(255, 59, 59, 0.2) !important;
 }
+/* =============================== */
 
 .password-wrapper {
   position: relative;
@@ -4344,6 +4357,7 @@ button {
   align-self: center !important;
 }
 
+/* ===== Сравнение: кнопка «Убрать» всегда на одном уровне ===== */
 .compare-table thead th:not(:first-child) {
   height: 1px; /* позволяет вложенному блоку занять всю высоту ячейки */
 }
@@ -4360,7 +4374,145 @@ button {
   flex: 1 1 auto;
 }
 
+/* ===== Сравнение: фон под фото товара совпадает с фоном таблицы ===== */
 .compare-product-img,
 .compare-grid-cell.row-header img {
   background: var(--surface);
+}
+
+/* ---------- Адрес доставки при оформлении ---------- */
+.checkout-address {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  text-align: left;
+}
+.checkout-address textarea {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  resize: vertical;
+  min-height: 3.5rem;
+}
+.checkout-address textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-glow);
+}
+.checkout-address textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.checkout-result .checkout-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+.checkout-result:has(.checkout-error) {
+  background: rgba(255, 59, 59, 0.08);
+  border-color: rgba(255, 59, 59, 0.3);
+}
+
+.order-address {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.qty-btn:disabled,
+.cart-qty-wrapper .qty-btn:disabled,
+.qty-wrapper .qty-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---------- Статус заказа и отмена ---------- */
+.order-status {
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.order-status-new {
+  color: var(--primary);
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+}
+.order-status-cancelled {
+  color: var(--danger);
+  background: rgba(255, 59, 59, 0.1);
+  border: 1px solid rgba(255, 59, 59, 0.35);
+}
+.order-refund {
+  margin: 1rem 0 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid rgba(255, 59, 59, 0.35);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 59, 59, 0.06);
+  color: var(--text);
+}
+.order-refund a {
+  color: var(--primary);
+  font-weight: 600;
+}
+.btn-cancel-order {
+  margin-top: 1rem;
+}
+
+/* ---------- Сравнение: акцент на различиях ---------- */
+.compare-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1rem;
+}
+label.compare-diff-toggle {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--text) !important;
+  font-size: 0.95rem !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  cursor: pointer;
+}
+.compare-diff-toggle input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--cta);
+}
+.compare-hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.compare-table tbody tr.row-diff td:first-child {
+  border-left: 3px solid var(--cta);
+  color: var(--text);
+}
+.compare-table tbody tr.row-diff td:not(:first-child) {
+  background: rgba(255, 107, 0, 0.1);
+  color: #ffffff;
+  font-weight: 600;
+}
+.compare-grid-cell.diff-cell {
+  background: rgba(255, 107, 0, 0.1);
+}
+.compare-grid-cell.col-label.diff-cell {
+  border-left: 3px solid var(--cta);
+}
+.only-diff .row-same,
+.only-diff .same-cell {
+  display: none;
 }
