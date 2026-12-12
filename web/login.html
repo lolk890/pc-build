@@ -156,35 +156,21 @@
             </div>
           </form>
 
-          <form
-            id="forgot-panel"
-            class="auth-panel"
-            data-panel="forgot"
-            novalidate
-          >
+          <!-- ПАНЕЛЬ: ВОССТАНОВЛЕНИЕ ПАРОЛЯ -->
+          <div id="forgot-panel" class="auth-panel" data-panel="forgot">
             <h2>Восстановление пароля</h2>
             <p class="forgot-description">
-              Введите email, указанный при регистрации. Мы отправим код для
-              сброса пароля.
+              Восстановление пароля на этом сайте пока не работает: отправки
+              писем с кодом нет. Если вы забыли пароль, обратитесь к
+              администратору сайта или зарегистрируйтесь с новым логином и
+              другим адресом e-mail.
             </p>
-            <label>
-              Email
-              <input
-                type="email"
-                id="forgot-email"
-                placeholder="ivan@example.com"
-                required
-                autocomplete="email"
-              />
-              <span class="field-error" id="err-forgot-email"></span>
-            </label>
-            <button type="submit" class="button">Отправить код</button>
             <div class="auth-footer-center">
               <button type="button" class="auth-switch" data-switch="login">
                 Вернуться ко входу
               </button>
             </div>
-          </form>
+          </div>
         </div>
       </div>
     </main>
