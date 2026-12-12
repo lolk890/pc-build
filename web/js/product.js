@@ -2,8 +2,8 @@ const API_URL =
   location.protocol === "file:" ||
   (["localhost", "127.0.0.1"].includes(location.hostname) &&
     location.port !== "8000")
-    ? "http://localhost:8000" 
-    : ""; 
+    ? "http://localhost:8000" // сайт открыт отдельно (Live Server / файл) – API на порту 8000
+    : ""; // сайт и API на одном адресе (Docker, хостинг) – относительные пути
 
 document.addEventListener("DOMContentLoaded", async function () {
   const urlParams = new URLSearchParams(window.location.search);
@@ -24,7 +24,7 @@ document.addEventListener("DOMContentLoaded", async function () {
   `;
 
   try {
-    const response = await fetch(`${API_URL}/api/products/${productId}`);
+    const response = await fetch(`${API_URL}/api/products/${encodeURIComponent(productId)}`);
     if (!response.ok)
       throw new Error(`Сервер вернул ошибку: ${response.status}`);
     const product = await response.json();
@@ -63,18 +63,18 @@ function renderProduct(main, product) {
     )
     .join("");
 
-  const cart = JSON.parse(localStorage.getItem("cart")) || [];
+  const cart = loadCart();
   const cartItem = cart.find((item) => item.id === product.id);
   const quantity = cartItem ? cartItem.quantity : 0;
 
-  const compareList = JSON.parse(localStorage.getItem("compare")) || [];
+  const compareList = JSON.parse(localStorage.getItem("compare") || "[]");
   const isInCompare = compareList.some((item) => item.id === product.id);
 
   main.innerHTML = `
     <div class="product-top">
       <a href="catalog.html" class="back-link" aria-label="Назад в каталог">Назад</a>
       <div class="product-image">
-        <img src="${product.image}" alt="${escapeHtml(product.name)}" />
+        <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" />
       </div>
       <div class="product-info-header">
         <div class="tagline">${escapeHtml(product.category)}</div>
@@ -100,13 +100,19 @@ function renderProduct(main, product) {
 
     <section class="description-section">
       <h2>Описание</h2>
-      <div class="product-description">${product.description}</div>
+      <div class="product-description"></div>
     </section>
   `;
 
+  // Описание приходит как HTML с сервера: переносим только разрешённые теги, без атрибутов
+  renderSafeDescription(
+    main.querySelector(".product-description"),
+    product.description,
+  );
+
   setupCartButton(product);
   setupCompareButton(product);
-}
+} // <-- Закрывающая скобка функции renderProduct
 function renderCartButton(productId, quantity) {
   return `
     <div class="cart-qty-wrapper" data-product-id="${productId}">
@@ -115,7 +121,7 @@ function renderCartButton(productId, quantity) {
         <div class="qty-number">${quantity}</div>
         <div class="qty-label">В корзине</div>
       </div>
-      <button class="qty-btn" data-action="increase" aria-label="Увеличить">+</button>
+      <button class="qty-btn" data-action="increase" aria-label="Увеличить" ${quantity >= MAX_QTY ? "disabled" : ""}>+</button>
     </div>
   `;
 }
@@ -127,7 +133,7 @@ function setupCartButton(product) {
   if (cartBtn) {
     cartBtn.addEventListener("click", () => {
       addToCart(product, 1);
-      const cart = JSON.parse(localStorage.getItem("cart")) || [];
+      const cart = loadCart();
       const cartItem = cart.find((item) => item.id === product.id);
       const quantity = cartItem ? cartItem.quantity : 0;
 
@@ -145,7 +151,7 @@ function setupCartButton(product) {
     );
 
     decreaseBtn.addEventListener("click", () => {
-      let cart = JSON.parse(localStorage.getItem("cart")) || [];
+      let cart = loadCart();
       const cartItem = cart.find((item) => item.id === product.id);
 
       if (cartItem) {
@@ -153,7 +159,7 @@ function setupCartButton(product) {
 
         if (cartItem.quantity <= 0) {
           cart = cart.filter((item) => item.id !== product.id);
-          localStorage.setItem("cart", JSON.stringify(cart));
+          saveCart(cart);
 
           const actionsDiv = document.querySelector(".product-actions");
           const compareBtn = document.getElementById("compare-btn");
@@ -161,11 +167,13 @@ function setupCartButton(product) {
           actionsDiv.appendChild(compareBtn);
           setupCartButton(product);
         } else {
-          localStorage.setItem("cart", JSON.stringify(cart));
+          saveCart(cart);
           const qtyNumber = cartQtyWrapper.querySelector(".qty-number");
           qtyNumber.textContent = cartItem.quantity;
+          increaseBtn.disabled = cartItem.quantity >= MAX_QTY;
         }
 
+        // Обновляем цифру в шапке при уменьшении
         if (typeof updateCartBadge === "function") {
           updateCartBadge();
         }
@@ -173,11 +181,12 @@ function setupCartButton(product) {
     });
 
     increaseBtn.addEventListener("click", () => {
-      addToCart(product, 1); 
-      const cart = JSON.parse(localStorage.getItem("cart")) || [];
+      addToCart(product, 1); // addToCart уже вызывает updateCartBadge() и держит потолок
+      const cart = loadCart();
       const cartItem = cart.find((item) => item.id === product.id);
       const qtyNumber = cartQtyWrapper.querySelector(".qty-number");
       if (qtyNumber && cartItem) qtyNumber.textContent = cartItem.quantity;
+      if (cartItem) increaseBtn.disabled = cartItem.quantity >= MAX_QTY;
     });
   }
 }
@@ -187,8 +196,16 @@ function setupCompareButton(product) {
   if (!compareBtn) return;
 
   compareBtn.addEventListener("click", () => {
-    let compareList = JSON.parse(localStorage.getItem("compare")) || [];
+    let compareList = JSON.parse(localStorage.getItem("compare") || "[]");
     const index = compareList.findIndex((item) => item.id === product.id);
+
+    if (index === -1 && compareList.length >= MAX_COMPARE) {
+      showToast(
+        `В сравнении можно держать не больше ${MAX_COMPARE} товаров. Уберите один из списка.`,
+        true,
+      );
+      return;
+    }
 
     if (index === -1) {
       compareList.push({
@@ -216,11 +233,11 @@ function setupCompareButton(product) {
 }
 
 function addToCart(product, quantity = 1) {
-  let cart = JSON.parse(localStorage.getItem("cart")) || [];
+  let cart = loadCart();
   const existingItem = cart.find((item) => item.id === product.id);
 
   if (existingItem) {
-    existingItem.quantity += quantity;
+    existingItem.quantity = Math.min(MAX_QTY, existingItem.quantity + quantity);
   } else {
     cart.push({
       id: product.id,
@@ -229,11 +246,11 @@ function addToCart(product, quantity = 1) {
       brand: product.brand,
       category: product.category,
       image: product.image,
-      quantity: quantity,
+      quantity: Math.min(MAX_QTY, quantity),
     });
   }
 
-  localStorage.setItem("cart", JSON.stringify(cart));
+  saveCart(cart);
   if (typeof updateCartBadge === "function") updateCartBadge();
 }
 
@@ -241,14 +258,39 @@ function showNotFound(main, message) {
   main.innerHTML = `
     <div style="text-align: center; padding: 4rem 2rem;">
       <h1>Товар не найден</h1>
-      <p style="color: var(--text-muted); margin: 1rem 0 2rem;">${message}</p>
+      <p style="color: var(--text-muted); margin: 1rem 0 2rem;">${escapeHtml(message)}</p>
       <a href="catalog.html" class="button">Вернуться в каталог</a>
     </div>
   `;
 }
 
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
+// Описание товара: разбираем в неактивном документе и пересобираем только из
+// разрешённых тегов. Атрибуты, скрипты, картинки и обработчики событий не переносятся.
+const ALLOWED_DESCRIPTION_TAGS = new Set([
+  "P", "STRONG", "B", "EM", "I", "H3", "H4", "UL", "OL", "LI", "BR",
+]);
+
+function renderSafeDescription(container, html) {
+  if (!container) return;
+  const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+
+  function copyNodes(from, to) {
+    from.childNodes.forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        to.appendChild(document.createTextNode(node.textContent));
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        if (ALLOWED_DESCRIPTION_TAGS.has(node.tagName)) {
+          const el = document.createElement(node.tagName.toLowerCase());
+          copyNodes(node, el);
+          to.appendChild(el);
+        } else if (!["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED"].includes(node.tagName)) {
+          // Неизвестный тег: оставляем только его текст
+          copyNodes(node, to);
+        }
+      }
+    });
+  }
+
+  container.textContent = "";
+  copyNodes(doc.body, container);
 }
