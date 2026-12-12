@@ -12,3 +12,5 @@ services:
         value: testuser
       - key: DEMO_PASSWORD
         value: test123
+      - key: COOKIE_SECURE 
+        value: 
