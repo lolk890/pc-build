@@ -7,17 +7,171 @@ const COMMON_API_URL =
     ? "http://localhost:8000"
     : "";
 
-function getCookie(name) {
-  const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
-  return match ? decodeURIComponent(match[2]) : null;
+// Потолок количества одного товара (сервер проверяет то же число)
+const MAX_QTY = 99;
+
+// «Популярные»: этот же список показывается на главной и задаёт сортировку «По популярности»
+const POPULAR_IDS = [1, 2, 3, 4, 5, 6, 9, 12];
+
+// Любой текст, пришедший с сервера или из localStorage, перед вставкой в HTML экранируется
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// ====== КОРЗИНА В localStorage ======
+// Читаем с проверкой формата: испорченные записи отбрасываются, количество зажимается в 1..99
+function loadCart() {
+  let raw;
+  try {
+    raw = JSON.parse(localStorage.getItem("cart") || "[]");
+  } catch (_) {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (item) =>
+        item &&
+        Number.isInteger(item.id) &&
+        typeof item.name === "string" &&
+        Number.isFinite(item.price) &&
+        item.price >= 0,
+    )
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      brand: typeof item.brand === "string" ? item.brand : "",
+      category: typeof item.category === "string" ? item.category : "",
+      image: typeof item.image === "string" ? item.image : "",
+      quantity: Math.min(
+        MAX_QTY,
+        Math.max(1, parseInt(item.quantity, 10) || 1),
+      ),
+    }));
+}
+
+// ====== КОРЗИНА ВОШЕДШЕГО ПОЛЬЗОВАТЕЛЯ НА СЕРВЕРЕ ======
+// Гость хранит корзину только в localStorage. Если человек вошёл, источником правды
+// становится сервер: каждое изменение уходит на /api/cart, а при загрузке страницы
+// корзина подтягивается обратно, так что на другом устройстве она та же.
+let cartLocalVersion = 0; // растёт при каждом изменении, чтобы поздний ответ сервера не затёр новое
+let cartPushChain = Promise.resolve(); // отправки идут строго по очереди
+
+function isLoggedIn() {
+  return Boolean(localStorage.getItem("username"));
+}
+
+function saveCart(cart) {
+  localStorage.setItem("cart", JSON.stringify(cart));
+  cartLocalVersion++;
+  pushCart(cart);
+}
+
+// Возвращает статус ответа сервера (200 — сохранено), 0 — сети нет или не вошли
+function pushCart(cart) {
+  if (!isLoggedIn()) return Promise.resolve(0);
+  const body = JSON.stringify({
+    items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+  });
+  const request = cartPushChain.then(() =>
+    fetch(`${COMMON_API_URL}/api/cart`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      keepalive: true, // запрос доедет, даже если человек сразу перешёл на другую страницу
+      body,
+    }).then(
+      (response) => response.status,
+      () => 0,
+    ),
+  );
+  cartPushChain = request.then(() => {});
+  return request;
+}
+
+// Записывает в localStorage корзину, пришедшую с сервера
+function applyServerCart(items) {
+  localStorage.setItem("cart", JSON.stringify(items));
+  updateCartBadge();
+  window.dispatchEvent(new Event("cart-synced"));
+}
+
+async function pullCart() {
+  if (!isLoggedIn()) return;
+  await cartPushChain;
+  const versionBefore = cartLocalVersion;
+  try {
+    const response = await fetch(`${COMMON_API_URL}/api/cart`, {
+      credentials: "include",
+    });
+    if (!response.ok || versionBefore !== cartLocalVersion) return;
+    const data = await response.json();
+    applyServerCart(data.items);
+  } catch (_) {
+    // сервер недоступен: остаётся локальная копия
+  }
+}
+
+// После входа: гостевая корзина складывается с сохранённой на сервере
+async function mergeCartAfterLogin() {
+  try {
+    const response = await fetch(`${COMMON_API_URL}/api/cart/merge`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        items: loadCart().map((item) => ({ product_id: item.id, quantity: item.quantity })),
+      }),
+    });
+    if (response.ok) {
+      const data = await response.json();
+      localStorage.setItem("cart", JSON.stringify(data.items));
+    }
+  } catch (_) {
+    // не вышло: корзина останется локальной и отправится при следующем изменении
+  }
+}
+
+// Уведомление в углу экрана (стили .toast-notification уже есть в style.css)
+function showToast(message, isError) {
+  const old = document.querySelector(".toast-notification");
+  if (old) old.remove();
+  const toast = document.createElement("div");
+  toast.className = "toast-notification " + (isError ? "toast-error" : "toast-success");
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add("toast-hide");
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+// Максимум товаров в сравнении
+const MAX_COMPARE = 4;
+
+// ====== ВХОД / ВОЗВРАТ ПОСЛЕ ВХОДА ======
+// Токен сессии лежит в HttpOnly-cookie, из JavaScript его не видно и не трогаем:
+// на странице хранится только имя пользователя для шапки.
+const NEXT_PAGES = ["/cart.html", "/orders.html", "/catalog.html", "/compare.html"];
+
+function loginUrl() {
+  const path = window.location.pathname;
+  return NEXT_PAGES.includes(path)
+    ? "/login.html?next=" + encodeURIComponent(path)
+    : "/login.html";
 }
 
 function clearSessionState(redirectToLogin = false) {
   localStorage.removeItem("user_id");
   localStorage.removeItem("username");
-  document.cookie = "token=; path=/; max-age=0; SameSite=Lax";
   if (redirectToLogin && window.location.pathname !== "/login.html") {
-    window.location.href = "/login.html";
+    window.location.href = loginUrl();
   }
 }
 
@@ -30,8 +184,8 @@ function handleUnauthorizedResponse(response) {
 }
 
 function updateCartBadge() {
-  const cart = JSON.parse(localStorage.getItem("cart") || "[]");
-  const totalItems = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  const cart = loadCart();
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartLink = document.querySelector(
     'a[href="cart.html"], a[href="/cart.html"]',
   );
@@ -68,6 +222,7 @@ function updateCompareBadge() {
   }
 }
 
+// ====== УПРАВЛЕНИЕ АВТОРИЗАЦИЕЙ В ШАПКЕ ======
 function updateAuthUI() {
   const username = localStorage.getItem("username");
   const header = document.querySelector(".site-header");
@@ -84,14 +239,19 @@ function updateAuthUI() {
     username && username.length > 6
       ? username.substring(0, 6) + "..."
       : username;
-  const fullHtml = userIconSvg + displayName + arrowSvg;
+
+  // Иконки — наш собственный SVG, имя пользователя вставляется как текст, не как HTML
+  function fillUserName(el) {
+    el.innerHTML = userIconSvg + '<span class="user-name-text"></span>' + arrowSvg;
+    el.querySelector(".user-name-text").textContent = displayName;
+  }
 
   if (username) {
     if (loginLink) loginLink.remove();
 
     if (userMenu) {
       const nameSpan = userMenu.querySelector(".user-name");
-      if (nameSpan) nameSpan.innerHTML = fullHtml;
+      if (nameSpan) fillUserName(nameSpan);
       return;
     }
 
@@ -100,7 +260,7 @@ function updateAuthUI() {
 
     const nameEl = document.createElement("span");
     nameEl.className = "user-name";
-    nameEl.innerHTML = fullHtml;
+    fillUserName(nameEl);
 
     const dropdown = document.createElement("div");
     dropdown.className = "user-dropdown";
@@ -138,6 +298,9 @@ function updateAuthUI() {
           credentials: "include",
         });
       } catch (_) {}
+      // Корзина и сообщение о заказе принадлежат вошедшему человеку: не оставляем их следующему
+      localStorage.removeItem("cart");
+      localStorage.removeItem("checkout_message");
       clearSessionState(false);
       window.location.reload();
     });
@@ -154,8 +317,31 @@ function updateAuthUI() {
   }
 }
 
+// Имя в шапке — только подсказка. Если сессия на сервере кончилась, убираем его
+async function syncSession() {
+  if (!localStorage.getItem("username")) return false;
+  try {
+    const response = await fetch(`${COMMON_API_URL}/api/me`, {
+      credentials: "include",
+    });
+    if (response.status === 401) {
+      clearSessionState(false);
+      updateAuthUI();
+      return false;
+    }
+    return response.ok;
+  } catch (_) {
+    // сервер недоступен: оставляем всё как есть
+    return false;
+  }
+}
+
+// Инициализация при загрузке любой страницы
 document.addEventListener("DOMContentLoaded", function () {
   updateCartBadge();
   updateCompareBadge();
   updateAuthUI();
+  syncSession().then((ok) => {
+    if (ok) pullCart();
+  });
 });
