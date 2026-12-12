@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import secrets
 import sqlite3
 from contextlib import asynccontextmanager
@@ -20,6 +21,13 @@ COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() in ("1", "true"
 
 DEMO_USERNAME = os.environ.get("DEMO_USERNAME", "testuser")
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "test123")
+
+MAX_QTY = 99  # потолок количества одного товара, такой же, как в корзине на сайте
+MAX_ORDER_LINES = 100
+CANCEL_MESSAGE = "Заказ отменён. Чтобы вернуть деньги, позвоните в поддержку: +7 (812) 123-45-67."
+USERNAME_RE = re.compile(r"^[A-Za-zА-Яа-яЁё0-9_]{2,12}$")
+# Домен: метки через точку, последняя метка от 2 символов (a@b. и a@b..com не проходят)
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[^\s@.]{2,}$")
 
 
 def hash_token(token: str) -> str:
@@ -102,7 +110,11 @@ def get_current_user(request: Request) -> dict:
     try:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT user_id, expires_at FROM sessions WHERE token_hash = ?",
+            """
+            SELECT s.user_id, s.expires_at, u.username
+            FROM sessions s JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = ?
+            """,
             (token_hash,),
         )
         session = cursor.fetchone()
@@ -115,7 +127,7 @@ def get_current_user(request: Request) -> dict:
             conn.commit()
             raise HTTPException(status_code=401, detail="Срок действия сессии истёк")
 
-        return {"id": session["user_id"]}
+        return {"id": session["user_id"], "username": session["username"]}
     finally:
         conn.close()
 
@@ -140,11 +152,66 @@ class UserLogin(BaseModel):
 
 
 class OrderCreate(BaseModel):
+    delivery_address: str = ""
+
+
+class CartPayload(BaseModel):
     items: list
 
 
-class ForgotPasswordRequest(BaseModel):
+class ContactMessage(BaseModel):
+    name: str
     email: str
+    message: str
+
+
+def is_valid_email(email: str) -> bool:
+    return len(email) <= 254 and bool(EMAIL_RE.match(email))
+
+
+def validate_password(password: str) -> None:
+    if not password.strip():
+        raise HTTPException(status_code=400, detail="Пароль не может состоять из пробелов")
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="Пароль должен быть не короче 6 символов")
+    # bcrypt учитывает только первые 72 байта, длиннее пароль не принимаем
+    if len(password.encode("utf-8")) > 72:
+        raise HTTPException(status_code=400, detail="Пароль слишком длинный (не более 72 байт)")
+
+
+def merge_cart_items(raw_items, allow_empty=False, clamp=False) -> dict:
+    """Проверяет позиции корзины и склеивает одинаковые товары. Возвращает {product_id: quantity}.
+
+    clamp=False: сумма больше 99 по одному товару — ошибка 400 (ничего не режем молча).
+    clamp=True: используется только при слиянии гостевой корзины с сохранённой, там потолок 99.
+    """
+    if not isinstance(raw_items, list):
+        raise HTTPException(status_code=400, detail="Некорректная корзина")
+    if not raw_items and not allow_empty:
+        raise HTTPException(status_code=400, detail="Корзина пуста")
+    if len(raw_items) > MAX_ORDER_LINES:
+        raise HTTPException(status_code=400, detail="Слишком много позиций в заказе")
+
+    merged = {}
+    for item in raw_items:
+        if not isinstance(item, dict):
+            raise HTTPException(status_code=400, detail="Некорректная позиция заказа")
+        product_id = item.get("product_id")
+        quantity = item.get("quantity", 1)
+        if isinstance(product_id, bool) or not isinstance(product_id, int):
+            raise HTTPException(status_code=400, detail="Некорректный товар в заказе")
+        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
+            raise HTTPException(status_code=400, detail="Некорректное количество товара")
+        merged[product_id] = merged.get(product_id, 0) + quantity
+        if merged[product_id] > MAX_QTY and clamp:
+            merged[product_id] = MAX_QTY
+        elif merged[product_id] > MAX_QTY:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Одного товара можно заказать не больше {MAX_QTY} шт.",
+            )
+    return merged
+
 
 
 @app.get("/api/products")
@@ -174,38 +241,49 @@ def get_product(product_id: int):
 
 @app.post("/api/register")
 def register(user: UserCreate):
-    if len(user.username) < 2 or len(user.username) > 12:
-        raise HTTPException(status_code=400, detail="Имя должно быть от 2 до 12 символов")
-    if not all(c.isalnum() or c == '_' for c in user.username):
-        raise HTTPException(status_code=400, detail="Имя может содержать только буквы, цифры и _")
-    if len(user.password) < 6:
-        raise HTTPException(status_code=400, detail="Пароль должен быть не короче 6 символов")
-    if "@" not in user.email or "." not in user.email:
-        raise HTTPException(status_code=400, detail="Некорректный email")
+    username = user.username
+    email = user.email.strip().lower()
 
+    if len(username) < 2 or len(username) > 12:
+        raise HTTPException(status_code=400, detail="Имя должно быть от 2 до 12 символов")
+    if not USERNAME_RE.match(username):
+        raise HTTPException(status_code=400, detail="Имя может содержать только буквы, цифры и _")
+    if not is_valid_email(email):
+        raise HTTPException(status_code=400, detail="Некорректный email")
+    validate_password(user.password)
+
+    taken_detail = "Пользователь с таким именем или email уже существует"
     conn = get_db()
     try:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT id FROM users WHERE username = ? OR email = ?",
-            (user.username, user.email),
+            "SELECT id FROM users WHERE username = ? OR lower(email) = ?",
+            (username, email),
         )
         if cursor.fetchone():
-            raise HTTPException(status_code=400, detail="Пользователь уже существует")
+            raise HTTPException(status_code=409, detail=taken_detail)
 
         hashed_password = bcrypt.hashpw(user.password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-        cursor.execute(
-            "INSERT INTO users (username, email, hashed_password) VALUES (?, ?, ?)",
-            (user.username, user.email, hashed_password),
-        )
-        conn.commit()
-        return {"message": "Пользователь зарегистрирован", "username": user.username}
+        try:
+            cursor.execute(
+                "INSERT INTO users (username, email, hashed_password) VALUES (?, ?, ?)",
+                (username, email, hashed_password),
+            )
+            conn.commit()
+        except sqlite3.IntegrityError:
+            # Два запроса с одним логином прошли проверку выше одновременно: ловит UNIQUE в базе
+            conn.rollback()
+            raise HTTPException(status_code=409, detail=taken_detail)
+        return {"message": "Пользователь зарегистрирован", "username": username}
     finally:
         conn.close()
 
 
 @app.post("/api/login")
 def login(user: UserLogin, response: Response):
+    if len(user.password.encode("utf-8")) > 72:
+        raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+
     conn = get_db()
     try:
         cursor = conn.cursor()
@@ -235,12 +313,13 @@ def login(user: UserLogin, response: Response):
             value=token,
             max_age=SESSION_TTL_DAYS * 24 * 60 * 60,
             path="/",
+            httponly=True,  # токен недоступен из JavaScript страницы
             samesite="lax",
             secure=COOKIE_SECURE,
         )
 
+        # Токен только в HttpOnly-cookie, в теле ответа его нет
         return {
-            "token": token,
             "user_id": db_user["id"],
             "username": db_user["username"],
         }
@@ -261,58 +340,175 @@ def logout(request: Request, response: Response):
         finally:
             conn.close()
 
-    response.delete_cookie(key="token", path="/", samesite="lax", secure=COOKIE_SECURE)
+    response.delete_cookie(
+        key="token", path="/", httponly=True, samesite="lax", secure=COOKIE_SECURE
+    )
     return {"message": "Выход выполнен"}
 
 
-@app.post("/api/forgot-password")
-def forgot_password(request: ForgotPasswordRequest):
+@app.get("/api/me")
+def me(request: Request):
+    """Текущий пользователь по cookie сессии (токен из JavaScript прочитать нельзя)."""
+    user = get_current_user(request)
+    return {"user_id": user["id"], "username": user["username"]}
+
+
+@app.post("/api/contact")
+def send_contact(msg: ContactMessage):
+    name = " ".join(msg.name.split())
+    email = msg.email.strip().lower()
+    text = msg.message.strip()
+
+    if len(name) < 2 or len(name) > 100:
+        raise HTTPException(status_code=400, detail="Введите имя (от 2 до 100 символов)")
+    if not is_valid_email(email):
+        raise HTTPException(status_code=400, detail="Введите корректный email")
+    if len(text) < 10 or len(text) > 2000:
+        raise HTTPException(status_code=400, detail="Сообщение должно быть от 10 до 2000 символов")
+
     conn = get_db()
     try:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM users WHERE email = ?", (request.email,))
-        cursor.fetchone()
-        return {
-            "message": "Если этот email зарегистрирован, код восстановления отправлен."
-        }
+        cursor.execute(
+            "INSERT INTO contact_messages (name, email, message) VALUES (?, ?, ?)",
+            (name, email, text),
+        )
+        conn.commit()
+        return {"message": "Сообщение сохранено", "id": cursor.lastrowid}
+    finally:
+        conn.close()
+
+
+def read_cart(cursor, user_id: int) -> list:
+    """Корзина пользователя: цена и название берутся из каталога, так что всегда актуальны."""
+    cursor.execute(
+        """
+        SELECT p.id, p.name, p.price, p.brand, p.category, p.image, c.quantity
+        FROM cart_items c JOIN products p ON p.id = c.product_id
+        WHERE c.user_id = ?
+        ORDER BY c.id
+        """,
+        (user_id,),
+    )
+    return [dict(row) for row in cursor.fetchall()]
+
+
+def write_cart(cursor, user_id: int, merged: dict) -> None:
+    """Полностью заменяет сохранённую корзину. Неизвестный товар — 404, ничего не записывается."""
+    for product_id in merged:
+        cursor.execute("SELECT 1 FROM products WHERE id = ?", (product_id,))
+        if not cursor.fetchone():
+            raise HTTPException(status_code=404, detail=f"Товар с id={product_id} не найден")
+    cursor.execute("DELETE FROM cart_items WHERE user_id = ?", (user_id,))
+    cursor.executemany(
+        "INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)",
+        [(user_id, pid, qty) for pid, qty in merged.items()],
+    )
+
+
+@app.get("/api/cart")
+def get_cart(request: Request):
+    user = get_current_user(request)
+    conn = get_db()
+    try:
+        return {"items": read_cart(conn.cursor(), user["id"])}
+    finally:
+        conn.close()
+
+
+@app.put("/api/cart")
+def put_cart(payload: CartPayload, request: Request):
+    """Сохраняет корзину целиком (сайт отправляет её после каждого изменения)."""
+    user = get_current_user(request)
+    merged = merge_cart_items(payload.items, allow_empty=True)
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        write_cart(cursor, user["id"], merged)
+        conn.commit()
+        return {"items": read_cart(cursor, user["id"])}
+    finally:
+        conn.close()
+
+
+@app.post("/api/cart/merge")
+def merge_cart(payload: CartPayload, request: Request):
+    """После входа: корзина гостя складывается с сохранённой (потолок 99), неизвестные товары отбрасываются."""
+    user = get_current_user(request)
+    guest = merge_cart_items(payload.items, allow_empty=True, clamp=True)
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        saved = {item["id"]: item["quantity"] for item in read_cart(cursor, user["id"])}
+        for product_id, quantity in guest.items():
+            cursor.execute("SELECT 1 FROM products WHERE id = ?", (product_id,))
+            if cursor.fetchone():
+                saved[product_id] = min(MAX_QTY, saved.get(product_id, 0) + quantity)
+        write_cart(cursor, user["id"], saved)
+        conn.commit()
+        return {"items": read_cart(cursor, user["id"])}
     finally:
         conn.close()
 
 
 @app.post("/api/orders")
 def create_order(order: OrderCreate, request: Request):
+    """Оформляет заказ из сохранённой корзины пользователя и очищает её."""
     user = get_current_user(request)
-    if not order.items:
-        raise HTTPException(status_code=400, detail="Корзина пуста")
+
+    address = " ".join(order.delivery_address.split())
+    if len(address) < 10:
+        raise HTTPException(status_code=400, detail="Укажите адрес доставки: город, улица, дом")
+    if len(address) > 300:
+        raise HTTPException(status_code=400, detail="Адрес доставки слишком длинный")
 
     conn = get_db()
     try:
         cursor = conn.cursor()
+        items = read_cart(cursor, user["id"])
+        if not items:
+            raise HTTPException(status_code=400, detail="Корзина пуста")
 
-        validated_items = []
-        for item in order.items:
-            product_id = item.get("product_id")
-            quantity = int(item.get("quantity", 1))
-            if quantity < 1:
-                raise HTTPException(status_code=400, detail="Некорректное количество товара")
-
-            cursor.execute("SELECT price FROM products WHERE id = ?", (product_id,))
-            product = cursor.fetchone()
-            if not product:
-                raise HTTPException(status_code=404, detail=f"Товар с id={product_id} не найден")
-
-            validated_items.append((product_id, quantity, product["price"]))
-
-        cursor.execute("INSERT INTO orders (user_id) VALUES (?)", (user["id"],))
+        cursor.execute(
+            "INSERT INTO orders (user_id, delivery_address) VALUES (?, ?)",
+            (user["id"], address),
+        )
         order_id = cursor.lastrowid
 
+        # Название и цена фиксируются на момент покупки
         cursor.executemany(
-            "INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)",
-            [(order_id, pid, qty, price) for pid, qty, price in validated_items],
+            "INSERT INTO order_items (order_id, product_id, quantity, price, product_name) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [(order_id, i["id"], i["quantity"], i["price"], i["name"]) for i in items],
         )
+        cursor.execute("DELETE FROM cart_items WHERE user_id = ?", (user["id"],))
 
         conn.commit()
         return {"message": "Заказ оформлен", "order_id": order_id}
+    finally:
+        conn.close()
+
+
+@app.post("/api/orders/{order_id}/cancel")
+def cancel_order(order_id: int, request: Request):
+    """Отмена своего заказа, пока он новый. Чужой заказ выглядит как несуществующий (404)."""
+    user = get_current_user(request)
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE orders SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status = 'new'",
+            (order_id, user["id"]),
+        )
+        if cursor.rowcount == 0:
+            cursor.execute(
+                "SELECT status FROM orders WHERE id = ? AND user_id = ?", (order_id, user["id"])
+            )
+            if not cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Заказ не найден")
+            raise HTTPException(status_code=409, detail="Этот заказ уже нельзя отменить")
+        conn.commit()
+        return {"status": "cancelled", "message": CANCEL_MESSAGE}
     finally:
         conn.close()
 
@@ -328,13 +524,15 @@ def get_my_orders(request: Request):
             SELECT
                 o.id AS order_id,
                 o.created_at,
+                o.delivery_address,
+                o.status,
                 oi.product_id,
                 oi.quantity,
                 oi.price,
-                p.name AS product_name
+                COALESCE(NULLIF(oi.product_name, ''), p.name, 'Товар №' || oi.product_id) AS product_name
             FROM orders o
             JOIN order_items oi ON oi.order_id = o.id
-            JOIN products p ON oi.product_id = p.id
+            LEFT JOIN products p ON oi.product_id = p.id
             WHERE o.user_id = ?
             ORDER BY o.created_at DESC, o.id DESC, oi.id ASC
         """, (user["id"],))
@@ -349,6 +547,8 @@ def get_my_orders(request: Request):
             orders_dict[oid] = {
                 "order_id": oid,
                 "created_at": row["created_at"],
+                "delivery_address": row["delivery_address"],
+                "status": row["status"],
                 "items": [],
                 "total": 0,
             }
