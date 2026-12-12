@@ -4,10 +4,11 @@ const API_URL =
   location.protocol === "file:" ||
   (["localhost", "127.0.0.1"].includes(location.hostname) &&
     location.port !== "8000")
-    ? "http://localhost:8000" 
-    : ""; 
-let allProducts = []; 
+    ? "http://localhost:8000" // сайт открыт отдельно (Live Server / файл) – API на порту 8000
+    : ""; // сайт и API на одном адресе (Docker, хостинг) – относительные пути
+let allProducts = []; // Сюда загрузятся товары с сервера
 
+// ====== ПРЕСЕТЫ СБОРОК (объявляем СРАЗУ, чтобы не было TDZ-ошибки) ======
 const buildPresets = {
   office: {
     categories: [
@@ -55,6 +56,7 @@ document.addEventListener("DOMContentLoaded", async function () {
   const resetBtn = document.getElementById("reset-filters");
   const countSpan = document.getElementById("products-count");
 
+  // Индикатор загрузки
   if (grid) {
     grid.innerHTML =
       '<div class="catalog-message" style="grid-column: 1/-1; text-align: center; padding: 2rem;"><span class="spinner"></span>Загрузка товаров с сервера...</div>';
@@ -69,6 +71,7 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     allProducts = await response.json();
 
+    // Применяем начальный вид (пресет или все товары)
     applyInitialView();
   } catch (error) {
     console.error("Не удалось загрузить товары:", error);
@@ -77,13 +80,31 @@ document.addEventListener("DOMContentLoaded", async function () {
         <div class="grid-error" style="grid-column: 1/-1; text-align: center; padding: 3rem; color: var(--danger);">
           <h3>Не удалось подключиться к серверу</h3>
           <p>Убедитесь, что сервер запущен командой <code>python main.py</code> в папке server/</p>
-          <p>Техническая деталь: ${error.message}</p>
+          <p>Техническая деталь: ${escapeHtml(error.message)}</p>
         </div>
       `;
     }
     if (countSpan) countSpan.textContent = "0";
   }
 
+  // ====== ФУНКЦИИ ======
+
+  // Сортировка. «По популярности»: сначала товары из списка популярных (как на главной),
+  // затем остальные по номеру
+  function sortProducts(items, mode) {
+    const list = [...items];
+    if (mode === "price-asc") list.sort((a, b) => a.price - b.price);
+    else if (mode === "price-desc") list.sort((a, b) => b.price - a.price);
+    else if (mode === "name") list.sort((a, b) => a.name.localeCompare(b.name));
+    else {
+      const rank = (p) => {
+        const i = POPULAR_IDS.indexOf(p.id);
+        return i === -1 ? POPULAR_IDS.length + p.id : i;
+      };
+      list.sort((a, b) => rank(a) - rank(b));
+    }
+    return list;
+  }
 
   function applyInitialView() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -109,7 +130,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       if (sortSelect) sortSelect.value = preset.sort;
       renderProducts(filtered, message);
     } else {
-      renderProducts(allProducts);
+      renderProducts(sortProducts(allProducts, sortSelect ? sortSelect.value : "popular"));
     }
   }
 
@@ -138,10 +159,10 @@ document.addEventListener("DOMContentLoaded", async function () {
       div.className = "card fade-in";
       const subtext = product.brand || product.platform || product.category;
       div.innerHTML = `
-        <a href="product.html?id=${product.id}">
-          <img class="zoomable" src="${product.image}" alt="${product.name}" title="Нажмите, чтобы увеличить" />
-          <h3 class="card-title">${product.name}</h3>
-          <p>${subtext}</p>
+        <a href="product.html?id=${encodeURIComponent(product.id)}">
+          <img class="zoomable" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" title="Нажмите, чтобы увеличить" />
+          <h3 class="card-title">${escapeHtml(product.name)}</h3>
+          <p>${escapeHtml(subtext)}</p>
           <p style="color: var(--accent); font-weight: 700; margin-top: 0.5rem;">
             ${product.price.toLocaleString("ru-RU")} ₽
           </p>
@@ -151,6 +172,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     });
   }
 
+  // ====== МОДАЛЬНОЕ ОКНО ФОТО ======
   const modal = document.getElementById("image-modal");
   const modalImage = document.getElementById("modal-image");
   const modalClose = document.getElementById("image-modal-close");
@@ -179,6 +201,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (e.key === "Escape") closeModal();
   });
 
+  // ====== ФИЛЬТРАЦИЯ И СОРТИРОВКА ======
   function searchByName(items, query) {
     if (!query) return items;
     const q = query.toLowerCase().trim();
@@ -206,14 +229,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       );
     }
 
-    if (sortSelect) {
-      const sort = sortSelect.value;
-      if (sort === "price-asc") filtered.sort((a, b) => a.price - b.price);
-      else if (sort === "price-desc")
-        filtered.sort((a, b) => b.price - a.price);
-      else if (sort === "name")
-        filtered.sort((a, b) => a.name.localeCompare(b.name));
-    }
+    filtered = sortProducts(filtered, sortSelect ? sortSelect.value : "popular");
 
     renderProducts(filtered);
   }
@@ -223,9 +239,12 @@ document.addEventListener("DOMContentLoaded", async function () {
     if (categoryFilter) categoryFilter.value = "";
     if (platformFilter) platformFilter.value = "";
     if (sortSelect) sortSelect.value = "popular";
-    renderProducts(allProducts);
+    renderProducts(sortProducts(allProducts, "popular"));
   }
 
+  // ====== ОБРАБОТЧИКИ СОБЫТИЙ ======
+
+  // Автоматическое применение при вводе поиска и смене фильтров / сортировки
   if (searchInput) {
     searchInput.addEventListener("input", applyFilters);
   }
@@ -239,6 +258,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     sortSelect.addEventListener("change", applyFilters);
   }
 
+  // Сброс фильтров
   if (resetBtn) {
     resetBtn.addEventListener("click", resetFilters);
   }
