@@ -1,3 +1,4 @@
+# Blueprint для Render: сервис можно создать и вручную через сайт, этот файл – то же самое в виде кода
 services:
   - type: web
     name: pcbuild
@@ -8,9 +9,10 @@ services:
     envVars:
       - key: DB_PATH
         value: /app/data/pcbuild.db
+      # Render отдаёт сайт по HTTPS, поэтому cookie сессии помечается Secure
+      - key: COOKIE_SECURE
+        value: "true"
       - key: DEMO_USERNAME
         value: testuser
       - key: DEMO_PASSWORD
         value: test123
-      - key: COOKIE_SECURE 
-        value: 
