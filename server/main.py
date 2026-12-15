@@ -153,6 +153,8 @@ class UserLogin(BaseModel):
 
 class OrderCreate(BaseModel):
     delivery_address: str = ""
+    # Покупатель видел предупреждения о совместимости и всё равно хочет оформить заказ
+    accept_warnings: bool = False
 
 
 class CartPayload(BaseModel):
@@ -406,6 +408,99 @@ def write_cart(cursor, user_id: int, merged: dict) -> None:
     )
 
 
+def fetch_products(cursor, product_ids) -> list:
+    """Товары с характеристиками для проверки совместимости (неизвестные номера пропускаются)."""
+    products = []
+    for product_id in product_ids:
+        cursor.execute(
+            "SELECT id, name, category, platform, specs FROM products WHERE id = ?",
+            (product_id,),
+        )
+        row = cursor.fetchone()
+        if row:
+            product = dict(row)
+            product["specs"] = json.loads(product["specs"])
+            products.append(product)
+    return products
+
+
+def watts(text) -> int:
+    """Наибольшее число перед «Вт» в строке: «125 Вт (базовый), 253 Вт (максимальный)» -> 253."""
+    numbers = [int(n) for n in re.findall(r"(\d+)\s*Вт", str(text or ""))]
+    return max(numbers) if numbers else 0
+
+
+def check_compatibility(products: list) -> list:
+    """Предупреждения о совместимости сборки. Заказ они не запрещают: решает покупатель."""
+    warnings = []
+    cpus = [p for p in products if p["category"] == "Процессоры"]
+    gpus = [p for p in products if p["category"] == "Видеокарты"]
+    boards = [p for p in products if p["category"] == "Материнские платы"]
+    rams = [p for p in products if p["category"] == "Оперативная память"]
+    psus = [p for p in products if p["category"] == "Блоки питания"]
+
+    # 1. Сокет процессора и платы
+    for cpu in cpus:
+        cpu_socket = cpu["specs"].get("Сокет")
+        for board in boards:
+            board_socket = board["specs"].get("Сокет")
+            if cpu_socket and board_socket and cpu_socket != board_socket:
+                warnings.append(
+                    f"Процессор «{cpu['name']}» (сокет {cpu_socket}) не подходит "
+                    f"к плате «{board['name']}» (сокет {board_socket}): он не встанет в разъём."
+                )
+
+    # 2. Тип памяти: плата и модули
+    for board in boards:
+        match = re.search(r"DDR\d", str(board["specs"].get("Слоты памяти", "")))
+        board_memory = match.group(0) if match else None
+        for ram in rams:
+            ram_type = ram["platform"]
+            if board_memory and ram_type.startswith("DDR") and ram_type != board_memory:
+                warnings.append(
+                    f"Память «{ram['name']}» ({ram_type}) не подходит "
+                    f"к плате «{board['name']}» (слоты {board_memory})."
+                )
+
+    # 3. Запас мощности блока питания: процессор (максимум) + видеокарта + 100 Вт на остальное
+    if psus and (cpus or gpus):
+        load = (
+            max((watts(c["specs"].get("TDP")) for c in cpus), default=0)
+            + max((watts(g["specs"].get("TDP")) for g in gpus), default=0)
+            + 100
+        )
+        with_headroom = -(-load * 12 // 10)  # нагрузка + 20% запаса, округление вверх
+        recommended = max(
+            [with_headroom] + [watts(g["specs"].get("Рекомендуемый блок питания")) for g in gpus]
+        )
+        for psu in psus:
+            power = watts(psu["specs"].get("Мощность"))
+            if not power:
+                continue
+            if power < load:
+                warnings.append(
+                    f"Блока питания «{psu['name']}» ({power} Вт) не хватит: "
+                    f"расчётная нагрузка сборки около {load} Вт."
+                )
+            elif power < recommended:
+                warnings.append(
+                    f"У блока питания «{psu['name']}» ({power} Вт) мало запаса: "
+                    f"при нагрузке около {load} Вт рекомендуется от {recommended} Вт."
+                )
+    return warnings
+
+
+@app.post("/api/check-build")
+def check_build(payload: CartPayload):
+    """Проверка совместимости для корзины на странице (работает и для гостя). Только подсказка."""
+    merged = merge_cart_items(payload.items, allow_empty=True, clamp=True)
+    conn = get_db()
+    try:
+        return {"warnings": check_compatibility(fetch_products(conn.cursor(), merged))}
+    finally:
+        conn.close()
+
+
 @app.get("/api/cart")
 def get_cart(request: Request):
     user = get_current_user(request)
@@ -468,6 +563,18 @@ def create_order(order: OrderCreate, request: Request):
         items = read_cart(cursor, user["id"])
         if not items:
             raise HTTPException(status_code=400, detail="Корзина пуста")
+
+        # Несовместимая сборка без подтверждения не оформляется; с подтверждением можно
+        warnings = check_compatibility(fetch_products(cursor, [i["id"] for i in items]))
+        if warnings and not order.accept_warnings:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "compat_warnings",
+                    "message": "Сборка может быть несовместима. Подтвердите оформление.",
+                    "warnings": warnings,
+                },
+            )
 
         cursor.execute(
             "INSERT INTO orders (user_id, delivery_address) VALUES (?, ?)",
