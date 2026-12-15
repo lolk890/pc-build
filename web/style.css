@@ -4516,3 +4516,37 @@ label.compare-diff-toggle {
 .only-diff .same-cell {
   display: none;
 }
+
+/* ---------- Предупреждения о совместимости в корзине ---------- */
+.compat-warnings {
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(255, 176, 32, 0.45);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 176, 32, 0.08);
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: left;
+}
+.compat-warnings[hidden] {
+  display: none;
+}
+.compat-warnings strong {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #ffb020;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.8rem;
+}
+.compat-warnings ul {
+  margin: 0 0 0.5rem;
+  padding-left: 1.1rem;
+}
+.compat-warnings li {
+  margin-bottom: 0.35rem;
+}
+.compat-warnings p {
+  margin: 0;
+  color: var(--text-muted);
+}
